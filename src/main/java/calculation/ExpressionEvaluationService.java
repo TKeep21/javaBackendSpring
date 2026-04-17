@@ -1,5 +1,6 @@
 package calculation;
 
+import annotations.LogItPleaseWithAspect;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.expression.EvaluationException;
 import org.springframework.expression.Expression;
@@ -27,6 +28,7 @@ public class ExpressionEvaluationService {
         }
     }
 
+    @LogItPleaseWithAspect
     public double evaluate(String rawExpression) {
         if (rawExpression == null || rawExpression.isBlank()) {
             throw new IllegalArgumentException("Expression cannot be empty");
