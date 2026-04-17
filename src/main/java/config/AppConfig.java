@@ -1,24 +1,27 @@
 package config;
 
 import converter.UserConverter;
-import io.ConsoleIoService;
-import io.IoService;
+import io.DeprecatedIoService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.ImportResource;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.convert.ConversionService;
 
 @Configuration
-@ComponentScan(basePackages = {"operation", "app", "greeting", "converter", "calculation"})
+@EnableAspectJAutoProxy
+@ComponentScan(basePackages = {"operation", "app", "greeting", "converter", "calculation", "logging", "io"})
 @PropertySource("classpath:application.properties")
 @ImportResource("classpath:application-context.xml")
 public class AppConfig {
 
-    @Bean
-    public IoService ioService() {
-        return new ConsoleIoService();
+    @Bean(name = "ioService")
+    @Primary
+    public DeprecatedIoService ioService() {
+        return new DeprecatedIoService();
     }
 
     @Bean
