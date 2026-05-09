@@ -1,0 +1,4 @@
+1778358754586:contact-create --name Ivan --email ivan@mail.com --phone +79990001122
+1778359029786:chat-member-list --chatId 1
+1778359035875:chat-member-add --chatId 1 --contactId 3
+1778359045249:chat-member-remove --chatId 1 --contactId 2
