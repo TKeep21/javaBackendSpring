@@ -20,7 +20,9 @@ public class ChatParticipantCommands {
     }
 
     @ShellMethod(key = "chat-member-add", value = "Добавить участника в чат")
-    public String addParticipant(@ShellOption Long chatId, @ShellOption Long contactId) {
+    public String addParticipant(
+            @ShellOption(value = {"--chat-id", "--chatId"}) Long chatId,
+            @ShellOption(value = {"--contact-id", "--contactId"}) Long contactId) {
         return commandSupport.execute(() -> {
             chatParticipantService.addParticipant(chatId, contactId);
             return "Участник добавлен: chatId=" + chatId + ", contactId=" + contactId;
@@ -28,7 +30,9 @@ public class ChatParticipantCommands {
     }
 
     @ShellMethod(key = "chat-member-remove", value = "Удалить участника из чата")
-    public String removeParticipant(@ShellOption Long chatId, @ShellOption Long contactId) {
+    public String removeParticipant(
+            @ShellOption(value = {"--chat-id", "--chatId"}) Long chatId,
+            @ShellOption(value = {"--contact-id", "--contactId"}) Long contactId) {
         return commandSupport.execute(() -> {
             chatParticipantService.removeParticipant(chatId, contactId);
             return "Участник удален: chatId=" + chatId + ", contactId=" + contactId;
@@ -36,16 +40,13 @@ public class ChatParticipantCommands {
     }
 
     @ShellMethod(key = "chat-member-list", value = "Список участников чата")
-    public String listParticipants(@ShellOption Long chatId) {
+    public String listParticipants(@ShellOption(value = {"--chat-id", "--chatId"}) Long chatId) {
         return commandSupport.execute(() -> {
             List<Contact> participants = chatParticipantService.listParticipants(chatId);
             if (participants.isEmpty()) {
                 return "В чате нет участников";
             }
-            return participants.stream()
-                    .map(this::format)
-                    .reduce((a, b) -> a + System.lineSeparator() + b)
-                    .orElse("В чате нет участников");
+            return participants.stream().map(this::format).reduce((a, b) -> a + System.lineSeparator() + b).orElse("В чате нет участников");
         });
     }
 

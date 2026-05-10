@@ -20,9 +20,10 @@ public class ChatCommands {
     }
 
     @ShellMethod(key = "chat-create", value = "Создать чат")
-    public String createChat(@ShellOption String title,
-                             @ShellOption(defaultValue = ShellOption.NULL) String description,
-                             @ShellOption Long ownerId) {
+    public String createChat(
+            @ShellOption(value = {"--title"}) String title,
+            @ShellOption(value = {"--description"}, defaultValue = ShellOption.NULL) String description,
+            @ShellOption(value = {"--owner-id", "--ownerId"}) Long ownerId) {
         return commandSupport.execute(() -> {
             ChatDetails chat = chatService.create(title, description, ownerId);
             return "Создан чат: " + format(chat);
@@ -30,7 +31,7 @@ public class ChatCommands {
     }
 
     @ShellMethod(key = "chat-get", value = "Получить чат по id")
-    public String getChat(@ShellOption Long id) {
+    public String getChat(@ShellOption(value = {"--id"}) Long id) {
         return commandSupport.execute(() -> "Чат: " + format(chatService.getById(id)));
     }
 
@@ -46,10 +47,11 @@ public class ChatCommands {
     }
 
     @ShellMethod(key = "chat-update", value = "Обновить чат")
-    public String updateChat(@ShellOption Long id,
-                             @ShellOption String title,
-                             @ShellOption(defaultValue = ShellOption.NULL) String description,
-                             @ShellOption Long ownerId) {
+    public String updateChat(
+            @ShellOption(value = {"--id"}) Long id,
+            @ShellOption(value = {"--title"}) String title,
+            @ShellOption(value = {"--description"}, defaultValue = ShellOption.NULL) String description,
+            @ShellOption(value = {"--owner-id", "--ownerId"}) Long ownerId) {
         return commandSupport.execute(() -> {
             ChatDetails chat = chatService.update(id, title, description, ownerId);
             return "Чат обновлен: " + format(chat);
@@ -57,7 +59,7 @@ public class ChatCommands {
     }
 
     @ShellMethod(key = "chat-delete", value = "Удалить чат")
-    public String deleteChat(@ShellOption Long id) {
+    public String deleteChat(@ShellOption(value = {"--id"}) Long id) {
         return commandSupport.execute(() -> {
             chatService.delete(id);
             return "Чат удален: id=" + id;
@@ -65,8 +67,9 @@ public class ChatCommands {
     }
 
     private String format(ChatDetails chat) {
-        return "id=" + chat.id() + ", title=" + chat.title() + ", description=" +
-                (chat.description() == null ? "-" : chat.description()) +
+        return "id=" + chat.id() +
+                ", title=" + chat.title() +
+                ", description=" + (chat.description() == null ? "-" : chat.description()) +
                 ", ownerId=" + chat.ownerId() +
                 ", ownerName=" + chat.ownerName() +
                 ", participants=" + chat.participantsCount();

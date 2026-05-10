@@ -13,9 +13,9 @@ public interface ContactRepository {
 
     List<Contact> findAll();
 
-    int update(Contact contact);
+    Contact update(Contact contact);
 
-    int deleteById(Long id);
+    void deleteById(Long id);
 
     boolean existsById(Long id);
 }

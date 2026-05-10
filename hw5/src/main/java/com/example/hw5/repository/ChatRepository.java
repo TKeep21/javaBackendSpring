@@ -16,11 +16,11 @@ public interface ChatRepository {
 
     List<ChatDetails> findAllDetailed();
 
-    int update(Chat chat);
+    Chat update(Chat chat);
 
-    int deleteById(Long id);
+    void deleteById(Long id);
 
     boolean existsById(Long id);
 
-    int countByOwnerId(Long ownerId);
+    long countByOwnerId(Long ownerId);
 }

@@ -20,9 +20,10 @@ public class ContactCommands {
     }
 
     @ShellMethod(key = "contact-create", value = "Создать контакт")
-    public String createContact(@ShellOption String name,
-                                @ShellOption String email,
-                                @ShellOption String phone) {
+    public String createContact(
+            @ShellOption(value = {"--name"}) String name,
+            @ShellOption(value = {"--email"}) String email,
+            @ShellOption(value = {"--phone"}) String phone) {
         return commandSupport.execute(() -> {
             Contact contact = contactService.create(name, email, phone);
             return "Создан контакт: " + format(contact);
@@ -30,7 +31,7 @@ public class ContactCommands {
     }
 
     @ShellMethod(key = "contact-get", value = "Получить контакт по id")
-    public String getContact(@ShellOption Long id) {
+    public String getContact(@ShellOption(value = {"--id"}) Long id) {
         return commandSupport.execute(() -> "Контакт: " + format(contactService.getById(id)));
     }
 
@@ -46,10 +47,11 @@ public class ContactCommands {
     }
 
     @ShellMethod(key = "contact-update", value = "Обновить контакт")
-    public String updateContact(@ShellOption Long id,
-                                @ShellOption String name,
-                                @ShellOption String email,
-                                @ShellOption String phone) {
+    public String updateContact(
+            @ShellOption(value = {"--id"}) Long id,
+            @ShellOption(value = {"--name"}) String name,
+            @ShellOption(value = {"--email"}) String email,
+            @ShellOption(value = {"--phone"}) String phone) {
         return commandSupport.execute(() -> {
             Contact contact = contactService.update(id, name, email, phone);
             return "Контакт обновлен: " + format(contact);
@@ -57,7 +59,7 @@ public class ContactCommands {
     }
 
     @ShellMethod(key = "contact-delete", value = "Удалить контакт")
-    public String deleteContact(@ShellOption Long id) {
+    public String deleteContact(@ShellOption(value = {"--id"}) Long id) {
         return commandSupport.execute(() -> {
             contactService.delete(id);
             return "Контакт удален: id=" + id;
