@@ -29,6 +29,7 @@ public class ChatService {
         this.participantRepository = participantRepository;
     }
 
+    @Transactional
     public ChatDetails create(String title, String description, Long ownerId) {
         validateText(title, "Название чата");
         validateId(ownerId, "ID владельца");
@@ -41,6 +42,7 @@ public class ChatService {
         }
     }
 
+    @Transactional(readOnly = true)
     public ChatDetails getById(Long id) {
         validateId(id, "ID чата");
         try {
@@ -51,6 +53,7 @@ public class ChatService {
         }
     }
 
+    @Transactional(readOnly = true)
     public List<ChatDetails> getAll() {
         try {
             return chatRepository.findAllDetailed();
@@ -59,18 +62,18 @@ public class ChatService {
         }
     }
 
+    @Transactional
     public ChatDetails update(Long id, String title, String description, Long ownerId) {
         validateId(id, "ID чата");
         validateText(title, "Название чата");
         validateId(ownerId, "ID владельца");
         ensureOwnerExists(ownerId);
-        getById(id);
         try {
-            int updated = chatRepository.update(new Chat(id, title.trim(), nullableTrim(description), ownerId));
-            if (updated == 0) {
+            Chat updated = chatRepository.update(new Chat(id, title.trim(), nullableTrim(description), ownerId));
+            if (updated == null) {
                 throw new NotFoundException("Чат с id=" + id + " не найден");
             }
-            return getById(id);
+            return getById(updated.id());
         } catch (RepositoryException e) {
             throw new ServiceException("Ошибка при обновлении чата", e);
         }
@@ -79,13 +82,12 @@ public class ChatService {
     @Transactional
     public void delete(Long id) {
         validateId(id, "ID чата");
-        getById(id);
+        if (!chatRepository.existsById(id)) {
+            throw new NotFoundException("Чат с id=" + id + " не найден");
+        }
         try {
             participantRepository.removeByChatId(id);
-            int deleted = chatRepository.deleteById(id);
-            if (deleted == 0) {
-                throw new NotFoundException("Чат с id=" + id + " не найден");
-            }
+            chatRepository.deleteById(id);
         } catch (RepositoryException e) {
             throw new ServiceException("Ошибка при удалении чата", e);
         }

@@ -2,3 +2,29 @@
 1778359029786:chat-member-list --chatId 1
 1778359035875:chat-member-add --chatId 1 --contactId 3
 1778359045249:chat-member-remove --chatId 1 --contactId 2
+1778399871978:contact-list
+1778399872163:contact-get --id 1
+1778399872170:contact-create --name Ivan --email ivan@example.com --phone +79990001122
+1778399872185:contact-update --id 1 --name Alice2 --email alice2@example.com --phone +70000000011
+1778399872189:contact-delete --id 3
+1778399884730:contact-get --id 1
+1778399891587:contact-create --name Ivan --email ivan@example.com --phone +79990001122
+1778399903467:contact-update --id 1 --name Alice2 --email alice2@example.com --phone +70000000011
+1778399909802:contact-delete --id 3
+1778400073933:contact-delete --id 2
+1778400077748:contact-delete --id 1
+1778400106706:chat-list
+1778400112517:chat-get --id 1
+1778400117549:chat-create --title DevChat --description "Team chat" --owner-id 1
+1778400124289:chat-update --id 1 --title Backend --description "Updated chat" --owner-id 2
+1778400128798:chat-delete --id 2
+1778400134643:chat-member-list --chat-id 1
+1778400142954:chat-member-add --chat-id 1 --contact-id 3
+1778400173282:message-list-by-chat --chat-id 1
+1778400178444:message-get --id 1
+1778400184758:message-create --chat-id 1 --author-id 1 --content "Новое сообщение"
+1778400189751:message-update --id 1 --content "Обновленный текст"
+1778400196580:message-delete --id 1
+1778400257911:contact-delete --id 3
+1778400282067:contact-create --name Ivan2 --email ivan2@example.com --phone +79990009999
+1778400294237:contact-delete --id 4
