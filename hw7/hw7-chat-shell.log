@@ -1,0 +1,16 @@
+1778497717664:contact-get --id 1
+1778497725266:contact-create --name Ivan --email ivan.new@example.com --phone +79991112233
+1778497734682:contact-update --id 1 --name AliceUpdated --email alice.updated2@example.com --phone +70000000111
+1778497740814:contact-delete --id 3
+1778497760671:chat-list
+1778497769116:chat-get --id 1
+1778498041857:chat-update --id 1 --title BackendCore --description "Updated chat" --owner-id 2
+1778498048968:chat-delete --id 2
+1778498056942:chat-member-list --chat-id 1
+1778498064136:chat-member-add --chat-id 1 --contact-id 3
+1778498072369:chat-member-remove --chat-id 1 --contact-id 2
+1778498082176:message-list-by-chat --chat-id 1
+1778498088067:message-get --id 1
+1778498098080:message-create --chat-id 1 --author-id 1 --content "Новое сообщение"
+1778498111689:message-update --id 1 --content "Обновленный текст сообщения"
+1778498119236:message-delete --id 1
