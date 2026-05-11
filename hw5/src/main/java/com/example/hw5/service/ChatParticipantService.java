@@ -51,8 +51,8 @@ public class ChatParticipantService {
         ensureChatExists(chatId);
         ensureContactExists(contactId);
         try {
-            int deleted = participantRepository.remove(chatId, contactId);
-            if (deleted == 0) {
+            boolean deleted = participantRepository.remove(chatId, contactId);
+            if (!deleted) {
                 throw new NotFoundException("Участник не найден в этом чате");
             }
         } catch (RepositoryException e) {
@@ -60,6 +60,7 @@ public class ChatParticipantService {
         }
     }
 
+    @Transactional(readOnly = true)
     public List<Contact> listParticipants(Long chatId) {
         validateId(chatId, "ID чата");
         ensureChatExists(chatId);

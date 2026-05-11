@@ -8,9 +8,9 @@ public interface ChatParticipantRepository {
 
     boolean exists(Long chatId, Long contactId);
 
-    int add(Long chatId, Long contactId);
+    void add(Long chatId, Long contactId);
 
-    int remove(Long chatId, Long contactId);
+    boolean remove(Long chatId, Long contactId);
 
     int removeByChatId(Long chatId);
 
