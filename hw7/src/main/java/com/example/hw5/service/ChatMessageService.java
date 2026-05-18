@@ -38,10 +38,11 @@ public class ChatMessageService {
         validateId(authorId, "ID автора");
         validateText(content, "Текст сообщения");
         try {
-            ChatEntity chat = chatRepository.findById(chatId)
+            ChatEntity chat = chatRepository.findByIdWithParticipants(chatId)
                     .orElseThrow(() -> new NotFoundException("Чат с id=" + chatId + " не найден"));
             ContactEntity author = contactRepository.findById(authorId)
                     .orElseThrow(() -> new NotFoundException("Контакт с id=" + authorId + " не найден"));
+            chat.getParticipants().add(author);
             ChatMessageEntity entity = new ChatMessageEntity();
             entity.setChat(chat);
             entity.setAuthor(author);
