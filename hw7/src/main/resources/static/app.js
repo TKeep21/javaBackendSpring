@@ -56,7 +56,6 @@ async function api(path, options = {}) {
             const payload = await response.json();
             errorMessage = payload.message || errorMessage;
         } catch (_) {
-            // ignore parse error
         }
         throw new Error(errorMessage);
     }
