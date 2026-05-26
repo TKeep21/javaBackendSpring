@@ -1,28 +1,41 @@
 package com.example.hw5.repository;
 
+import com.example.hw5.domain.ChatMessage;
 import com.example.hw5.entity.ChatMessageEntity;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.r2dbc.repository.Query;
+import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import org.springframework.data.repository.query.Param;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
-import java.util.List;
-import java.util.Optional;
+public interface ChatMessageRepository extends ReactiveCrudRepository<ChatMessageEntity, Long> {
 
-public interface ChatMessageRepository extends JpaRepository<ChatMessageEntity, Long> {
-
-    @EntityGraph(attributePaths = {"chat", "author"})
-    @Query("select m from ChatMessageEntity m where m.id = :id")
-    Optional<ChatMessageEntity> findByIdWithChatAndAuthor(@Param("id") Long id);
-
-    @EntityGraph(attributePaths = {"author"})
     @Query("""
-            select m
-            from ChatMessageEntity m
-            where m.chat.id = :chatId
-            order by m.createdAt, m.id
+            select m.id,
+                   m.chat_id,
+                   m.author_id,
+                   a.name as author_name,
+                   m.content,
+                   m.created_at
+            from chat_messages m
+            join contacts a on a.id = m.author_id
+            where m.id = :id
             """)
-    List<ChatMessageEntity> findAllByChatIdOrderByCreatedAt(@Param("chatId") Long chatId);
+    Mono<ChatMessage> findDomainById(@Param("id") Long id);
 
-    long countByAuthor_Id(Long authorId);
+    @Query("""
+            select m.id,
+                   m.chat_id,
+                   m.author_id,
+                   a.name as author_name,
+                   m.content,
+                   m.created_at
+            from chat_messages m
+            join contacts a on a.id = m.author_id
+            where m.chat_id = :chatId
+            order by m.created_at, m.id
+            """)
+    Flux<ChatMessage> findAllByChatIdOrderByCreatedAt(@Param("chatId") Long chatId);
+
+    Mono<Long> countByAuthorId(Long authorId);
 }

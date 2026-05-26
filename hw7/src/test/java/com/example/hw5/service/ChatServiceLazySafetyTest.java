@@ -1,24 +1,19 @@
 package com.example.hw5.service;
 
-import com.example.hw5.domain.ChatDetails;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
+import reactor.test.StepVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
-@DataJpaTest(properties = {
-        "spring.jpa.hibernate.ddl-auto=none",
-        "spring.sql.init.mode=always"
+@DataR2dbcTest(properties = {
+        "spring.sql.init.mode=always",
+        "spring.r2dbc.url=r2dbc:h2:mem:///chat-service-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
 })
 @Import(ChatService.class)
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ChatServiceLazySafetyTest {
 
     @Autowired
@@ -26,21 +21,25 @@ class ChatServiceLazySafetyTest {
 
     @Test
     void returnsDetachedSafeDtoForSingleChat() {
-        ChatDetails details = chatService.getById(1L);
-
-        assertDoesNotThrow(details::ownerName);
-        assertDoesNotThrow(details::participantsCount);
-        assertThat(details.ownerName()).isEqualTo("Alice");
+        StepVerifier.create(chatService.getById(1L))
+                .assertNext(details -> {
+                    assertDoesNotThrow(details::ownerName);
+                    assertDoesNotThrow(details::participantsCount);
+                    assertThat(details.ownerName()).isEqualTo("Alice");
+                })
+                .verifyComplete();
     }
 
     @Test
     void returnsDetachedSafeDtoListForChats() {
-        List<ChatDetails> chats = chatService.getAll();
-
-        assertThat(chats).isNotEmpty();
-        assertDoesNotThrow(() -> chats.forEach(chat -> {
-            chat.ownerName();
-            chat.participantsCount();
-        }));
+        StepVerifier.create(chatService.getAll().collectList())
+                .assertNext(chats -> {
+                    assertThat(chats).isNotEmpty();
+                    assertDoesNotThrow(() -> chats.forEach(chat -> {
+                        chat.ownerName();
+                        chat.participantsCount();
+                    }));
+                })
+                .verifyComplete();
     }
 }

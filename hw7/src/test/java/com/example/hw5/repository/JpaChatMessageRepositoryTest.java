@@ -1,50 +1,44 @@
 package com.example.hw5.repository;
 
-import com.example.hw5.entity.ChatEntity;
 import com.example.hw5.entity.ChatMessageEntity;
-import com.example.hw5.entity.ContactEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest(properties = {
-        "spring.jpa.hibernate.ddl-auto=none",
-        "spring.sql.init.mode=always"
+@DataR2dbcTest(properties = {
+        "spring.sql.init.mode=always",
+        "spring.r2dbc.url=r2dbc:h2:mem:///chat-message-repository-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
 })
 class JpaChatMessageRepositoryTest {
 
     @Autowired
     private ChatMessageRepository chatMessageRepository;
 
-    @Autowired
-    private TestEntityManager testEntityManager;
-
     @Test
-    void saveAndFindByChatIdWithAuthorLoaded() {
-        ChatEntity chat = testEntityManager.find(ChatEntity.class, 1L);
-        ContactEntity author = testEntityManager.find(ContactEntity.class, 1L);
-
+    void saveAndFindByChatIdWithAuthorJoined() {
         ChatMessageEntity message = new ChatMessageEntity();
-        message.setChat(chat);
-        message.setAuthor(author);
+        message.setChatId(1L);
+        message.setAuthorId(1L);
         message.setContent("New test message");
         message.setCreatedAt(LocalDateTime.now());
 
-        ChatMessageEntity saved = chatMessageRepository.save(message);
-        testEntityManager.flush();
-        testEntityManager.clear();
-
-        List<ChatMessageEntity> messages = chatMessageRepository.findAllByChatIdOrderByCreatedAt(1L);
-        ChatMessageEntity byId = chatMessageRepository.findByIdWithChatAndAuthor(saved.getId()).orElseThrow();
-
-        assertThat(messages).anyMatch(item -> item.getContent().equals("New test message") && item.getAuthor().getName().equals("Alice"));
-        assertThat(byId.getAuthor().getName()).isEqualTo("Alice");
-        assertThat(byId.getChat().getId()).isEqualTo(1L);
+        StepVerifier.create(chatMessageRepository.save(message)
+                        .flatMap(saved -> Mono.zip(
+                                chatMessageRepository.findAllByChatIdOrderByCreatedAt(1L).collectList(),
+                                chatMessageRepository.findDomainById(saved.getId())
+                        )))
+                .assertNext(result -> {
+                    assertThat(result.getT1()).anyMatch(item -> item.content().equals("New test message")
+                            && item.authorName().equals("Alice"));
+                    assertThat(result.getT2().authorName()).isEqualTo("Alice");
+                    assertThat(result.getT2().chatId()).isEqualTo(1L);
+                })
+                .verifyComplete();
     }
 }

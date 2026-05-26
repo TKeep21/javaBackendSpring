@@ -11,8 +11,8 @@ import com.example.hw5.repository.ContactRepository;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 @Service
 public class ChatService {
@@ -27,74 +27,70 @@ public class ChatService {
     }
 
     @Transactional
-    public ChatDetails create(String title, String description, Long ownerId) {
-        validateText(title, "Название чата");
-        validateId(ownerId, "ID владельца");
-        try {
-            ContactEntity owner = contactRepository.findById(ownerId)
-                    .orElseThrow(() -> new ValidationException("Контакт-владелец с id=" + ownerId + " не найден"));
-            ChatEntity chat = new ChatEntity();
-            chat.setTitle(title.trim());
-            chat.setDescription(nullableTrim(description));
-            chat.setOwner(owner);
-            ChatEntity saved = chatRepository.save(chat);
-            return getById(saved.getId());
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при создании чата", e);
-        }
+    public Mono<ChatDetails> create(String title, String description, Long ownerId) {
+        return Mono.defer(() -> {
+            validateText(title, "Название чата");
+            validateId(ownerId, "ID владельца");
+            return contactRepository.findById(ownerId)
+                    .switchIfEmpty(Mono.error(new ValidationException("Контакт-владелец с id=" + ownerId + " не найден")))
+                    .flatMap(owner -> {
+                        ChatEntity chat = new ChatEntity();
+                        chat.setTitle(title.trim());
+                        chat.setDescription(nullableTrim(description));
+                        chat.setOwnerId(owner.getId());
+                        return chatRepository.save(chat);
+                    })
+                    .flatMap(saved -> getById(saved.getId()));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при создании чата", e));
     }
 
-    @Transactional(readOnly = true)
-    public ChatDetails getById(Long id) {
-        validateId(id, "ID чата");
-        try {
+    @Transactional
+    public Mono<ChatDetails> getById(Long id) {
+        return Mono.defer(() -> {
+            validateId(id, "ID чата");
             return chatRepository.findDetailsById(id)
-                    .orElseThrow(() -> new NotFoundException("Чат с id=" + id + " не найден"));
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при получении чата", e);
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<ChatDetails> getAll() {
-        try {
-            return chatRepository.findAllDetails();
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при получении списка чатов", e);
-        }
+                    .switchIfEmpty(Mono.error(new NotFoundException("Чат с id=" + id + " не найден")));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при получении чата", e));
     }
 
     @Transactional
-    public ChatDetails update(Long id, String title, String description, Long ownerId) {
-        validateId(id, "ID чата");
-        validateText(title, "Название чата");
-        validateId(ownerId, "ID владельца");
-        try {
-            ChatEntity entity = chatRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("Чат с id=" + id + " не найден"));
-            ContactEntity owner = contactRepository.findById(ownerId)
-                    .orElseThrow(() -> new ValidationException("Контакт-владелец с id=" + ownerId + " не найден"));
-            entity.setTitle(title.trim());
-            entity.setDescription(nullableTrim(description));
-            entity.setOwner(owner);
-            chatRepository.save(entity);
-            return getById(id);
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при обновлении чата", e);
-        }
+    public Flux<ChatDetails> getAll() {
+        return chatRepository.findAllDetails()
+                .onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при получении списка чатов", e));
     }
 
     @Transactional
-    public void delete(Long id) {
-        validateId(id, "ID чата");
-        try {
-            ChatEntity entity = chatRepository.findByIdWithParticipants(id)
-                    .orElseThrow(() -> new NotFoundException("Чат с id=" + id + " не найден"));
-            entity.getParticipants().clear();
-            chatRepository.delete(entity);
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при удалении чата", e);
-        }
+    public Mono<ChatDetails> update(Long id, String title, String description, Long ownerId) {
+        return Mono.defer(() -> {
+            validateId(id, "ID чата");
+            validateText(title, "Название чата");
+            validateId(ownerId, "ID владельца");
+            return Mono.zip(
+                            chatRepository.findById(id)
+                                    .switchIfEmpty(Mono.error(new NotFoundException("Чат с id=" + id + " не найден"))),
+                            contactRepository.findById(ownerId)
+                                    .switchIfEmpty(Mono.error(new ValidationException("Контакт-владелец с id=" + ownerId + " не найден")))
+                    )
+                    .flatMap(tuple -> {
+                        ChatEntity entity = tuple.getT1();
+                        ContactEntity owner = tuple.getT2();
+                        entity.setTitle(title.trim());
+                        entity.setDescription(nullableTrim(description));
+                        entity.setOwnerId(owner.getId());
+                        return chatRepository.save(entity);
+                    })
+                    .flatMap(saved -> getById(saved.getId()));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при обновлении чата", e));
+    }
+
+    @Transactional
+    public Mono<Void> delete(Long id) {
+        return Mono.defer(() -> {
+            validateId(id, "ID чата");
+            return chatRepository.findById(id)
+                    .switchIfEmpty(Mono.error(new NotFoundException("Чат с id=" + id + " не найден")))
+                    .flatMap(entity -> chatRepository.removeParticipantsByChatId(id).then(chatRepository.delete(entity)));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при удалении чата", e));
     }
 
     private void validateId(Long id, String fieldName) {

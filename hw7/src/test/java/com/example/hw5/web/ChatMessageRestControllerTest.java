@@ -2,86 +2,85 @@ package com.example.hw5.web;
 
 import com.example.hw5.domain.ChatMessage;
 import com.example.hw5.service.ChatMessageService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.autoconfigure.web.reactive.WebFluxTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(ChatMessageRestController.class)
+@WebFluxTest(ChatMessageRestController.class)
 @Import(RestExceptionHandler.class)
 class ChatMessageRestControllerTest {
 
     @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
+    private WebTestClient webTestClient;
 
     @MockBean
     private ChatMessageService chatMessageService;
 
     @Test
-    void listByChatReturnsMessages() throws Exception {
-        when(chatMessageService.getByChatId(1L)).thenReturn(List.of(message(9L, "Hi")));
+    void listByChatReturnsMessages() {
+        when(chatMessageService.getByChatId(1L)).thenReturn(Flux.just(message(9L, "Hi")));
 
-        mockMvc.perform(get("/api/chats/1/messages"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(9))
-                .andExpect(jsonPath("$[0].content").value("Hi"));
+        webTestClient.get().uri("/api/chats/1/messages")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].id").isEqualTo(9)
+                .jsonPath("$[0].content").isEqualTo("Hi");
     }
 
     @Test
-    void getByIdReturnsMessage() throws Exception {
-        when(chatMessageService.getById(9L)).thenReturn(message(9L, "Hi"));
+    void getByIdReturnsMessage() {
+        when(chatMessageService.getById(9L)).thenReturn(Mono.just(message(9L, "Hi")));
 
-        mockMvc.perform(get("/api/messages/9"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.authorName").value("Alice"));
+        webTestClient.get().uri("/api/messages/9")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.authorName").isEqualTo("Alice");
     }
 
     @Test
-    void createReturnsCreated() throws Exception {
-        when(chatMessageService.create(1L, 2L, "Hello")).thenReturn(message(11L, "Hello"));
+    void createReturnsCreated() {
+        when(chatMessageService.create(1L, 2L, "Hello")).thenReturn(Mono.just(message(11L, "Hello")));
 
-        mockMvc.perform(post("/api/chats/1/messages")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateRequest(2L, "Hello"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(11));
+        webTestClient.post().uri("/api/chats/1/messages")
+                .bodyValue(new CreateRequest(2L, "Hello"))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(11);
     }
 
     @Test
-    void updateReturnsMessage() throws Exception {
-        when(chatMessageService.update(11L, "Edited")).thenReturn(message(11L, "Edited"));
+    void updateReturnsMessage() {
+        when(chatMessageService.update(11L, "Edited")).thenReturn(Mono.just(message(11L, "Edited")));
 
-        mockMvc.perform(put("/api/messages/11")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateRequest("Edited"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value("Edited"));
+        webTestClient.put().uri("/api/messages/11")
+                .bodyValue(new UpdateRequest("Edited"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content").isEqualTo("Edited");
     }
 
     @Test
-    void deleteReturnsNoContent() throws Exception {
-        mockMvc.perform(delete("/api/messages/11"))
-                .andExpect(status().isNoContent());
+    void deleteReturnsNoContent() {
+        when(chatMessageService.delete(11L)).thenReturn(Mono.empty());
+
+        webTestClient.delete().uri("/api/messages/11")
+                .exchange()
+                .expectStatus().isNoContent();
 
         verify(chatMessageService).delete(ArgumentMatchers.eq(11L));
     }

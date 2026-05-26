@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/contacts")
@@ -28,29 +28,29 @@ public class ContactRestController {
     }
 
     @GetMapping
-    public List<ContactDto> getAll() {
-        return contactService.getAll().stream().map(ApiMapper::toDto).toList();
+    public Flux<ContactDto> getAll() {
+        return contactService.getAll().map(ApiMapper::toDto);
     }
 
     @GetMapping("/{id}")
-    public ContactDto getById(@PathVariable Long id) {
-        return ApiMapper.toDto(contactService.getById(id));
+    public Mono<ContactDto> getById(@PathVariable Long id) {
+        return contactService.getById(id).map(ApiMapper::toDto);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ContactDto create(@RequestBody ContactUpsertRequest request) {
-        return ApiMapper.toDto(contactService.create(request.name(), request.email(), request.phone()));
+    public Mono<ContactDto> create(@RequestBody ContactUpsertRequest request) {
+        return contactService.create(request.name(), request.email(), request.phone()).map(ApiMapper::toDto);
     }
 
     @PutMapping("/{id}")
-    public ContactDto update(@PathVariable Long id, @RequestBody ContactUpsertRequest request) {
-        return ApiMapper.toDto(contactService.update(id, request.name(), request.email(), request.phone()));
+    public Mono<ContactDto> update(@PathVariable Long id, @RequestBody ContactUpsertRequest request) {
+        return contactService.update(id, request.name(), request.email(), request.phone()).map(ApiMapper::toDto);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        contactService.delete(id);
+    public Mono<Void> delete(@PathVariable Long id) {
+        return contactService.delete(id);
     }
 }

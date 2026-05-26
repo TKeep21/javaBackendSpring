@@ -1,24 +1,19 @@
 package com.example.hw5.service;
 
-import com.example.hw5.domain.ChatMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
+import reactor.test.StepVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
-@DataJpaTest(properties = {
-        "spring.jpa.hibernate.ddl-auto=none",
-        "spring.sql.init.mode=always"
+@DataR2dbcTest(properties = {
+        "spring.sql.init.mode=always",
+        "spring.r2dbc.url=r2dbc:h2:mem:///chat-message-service-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
 })
 @Import(ChatMessageService.class)
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ChatMessageServiceLazySafetyTest {
 
     @Autowired
@@ -26,14 +21,16 @@ class ChatMessageServiceLazySafetyTest {
 
     @Test
     void returnsDetachedSafeMessagesByChat() {
-        List<ChatMessage> messages = chatMessageService.getByChatId(1L);
-
-        assertThat(messages).isNotEmpty();
-        assertDoesNotThrow(() -> messages.forEach(message -> {
-            message.authorName();
-            message.content();
-            message.createdAt();
-        }));
-        assertThat(messages.get(0).authorName()).isNotBlank();
+        StepVerifier.create(chatMessageService.getByChatId(1L).collectList())
+                .assertNext(messages -> {
+                    assertThat(messages).isNotEmpty();
+                    assertDoesNotThrow(() -> messages.forEach(message -> {
+                        message.authorName();
+                        message.content();
+                        message.createdAt();
+                    }));
+                    assertThat(messages.get(0).authorName()).isNotBlank();
+                })
+                .verifyComplete();
     }
 }

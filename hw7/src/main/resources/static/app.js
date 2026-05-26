@@ -3,8 +3,7 @@ const state = {
     contacts: [],
     selectedChatId: null,
     editingChatId: null,
-    editingContactId: null,
-    stompClient: null
+    editingContactId: null
 };
 
 const ui = {
@@ -158,7 +157,6 @@ async function openChat(chatId) {
     ui.chatWorkspaceTitle.textContent = `Чат: ${chat ? chat.title : chatId}`;
     ui.chatWorkspace.classList.remove('hidden');
     await Promise.all([loadParticipants(chatId), loadMessages(chatId)]);
-    connectSocket(chatId);
 }
 
 async function loadParticipants(chatId) {
@@ -190,24 +188,6 @@ async function loadMessages(chatId) {
         `;
         ui.messagesList.appendChild(li);
     }
-}
-
-function connectSocket(chatId) {
-    if (state.stompClient) {
-        state.stompClient.disconnect();
-        state.stompClient = null;
-    }
-    const socket = new SockJS('/ws');
-    const client = Stomp.over(socket);
-    client.debug = null;
-    client.connect({}, () => {
-        client.subscribe(`/topic/chats/${chatId}/messages`, async () => {
-            await loadMessages(chatId);
-            await loadChats();
-            await loadParticipants(chatId);
-        });
-    }, () => showStatus('Ошибка WebSocket', true));
-    state.stompClient = client;
 }
 
 async function init() {
@@ -375,14 +355,10 @@ async function init() {
             content: ui.messageContent.value
         };
         try {
-            if (state.stompClient && state.stompClient.connected) {
-                state.stompClient.send(`/app/chats/${state.selectedChatId}/messages`, {}, JSON.stringify(payload));
-            } else {
-                await api(`/api/chats/${state.selectedChatId}/messages`, { method: 'POST', body: JSON.stringify(payload) });
-                await loadMessages(state.selectedChatId);
-                await loadChats();
-                await loadParticipants(state.selectedChatId);
-            }
+            await api(`/api/chats/${state.selectedChatId}/messages`, { method: 'POST', body: JSON.stringify(payload) });
+            await loadMessages(state.selectedChatId);
+            await loadChats();
+            await loadParticipants(state.selectedChatId);
             ui.messageContent.value = '';
             showStatus('Сообщение отправлено');
         } catch (error) {
@@ -417,12 +393,6 @@ async function init() {
             }
         } catch (error) {
             showStatus(error.message, true);
-        }
-    });
-
-    window.addEventListener('beforeunload', () => {
-        if (state.stompClient) {
-            state.stompClient.disconnect();
         }
     });
 
