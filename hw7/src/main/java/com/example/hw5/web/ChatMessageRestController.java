@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api")
@@ -29,29 +29,29 @@ public class ChatMessageRestController {
     }
 
     @GetMapping("/chats/{chatId}/messages")
-    public List<ChatMessageDto> listByChat(@PathVariable Long chatId) {
-        return chatMessageService.getByChatId(chatId).stream().map(ApiMapper::toDto).toList();
+    public Flux<ChatMessageDto> listByChat(@PathVariable Long chatId) {
+        return chatMessageService.getByChatId(chatId).map(ApiMapper::toDto);
     }
 
     @GetMapping("/messages/{id}")
-    public ChatMessageDto getById(@PathVariable Long id) {
-        return ApiMapper.toDto(chatMessageService.getById(id));
+    public Mono<ChatMessageDto> getById(@PathVariable Long id) {
+        return chatMessageService.getById(id).map(ApiMapper::toDto);
     }
 
     @PostMapping("/chats/{chatId}/messages")
     @ResponseStatus(HttpStatus.CREATED)
-    public ChatMessageDto create(@PathVariable Long chatId, @RequestBody ChatMessageCreateRequest request) {
-        return ApiMapper.toDto(chatMessageService.create(chatId, request.authorId(), request.content()));
+    public Mono<ChatMessageDto> create(@PathVariable Long chatId, @RequestBody ChatMessageCreateRequest request) {
+        return chatMessageService.create(chatId, request.authorId(), request.content()).map(ApiMapper::toDto);
     }
 
     @PutMapping("/messages/{id}")
-    public ChatMessageDto update(@PathVariable Long id, @RequestBody ChatMessageUpdateRequest request) {
-        return ApiMapper.toDto(chatMessageService.update(id, request.content()));
+    public Mono<ChatMessageDto> update(@PathVariable Long id, @RequestBody ChatMessageUpdateRequest request) {
+        return chatMessageService.update(id, request.content()).map(ApiMapper::toDto);
     }
 
     @DeleteMapping("/messages/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        chatMessageService.delete(id);
+    public Mono<Void> delete(@PathVariable Long id) {
+        return chatMessageService.delete(id);
     }
 }

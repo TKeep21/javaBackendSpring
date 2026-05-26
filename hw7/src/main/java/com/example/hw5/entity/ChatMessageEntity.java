@@ -1,57 +1,50 @@
 package com.example.hw5.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.LocalDateTime;
 
-@Entity
 @Table(name = "chat_messages")
 public class ChatMessageEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "chat_id", nullable = false)
-    private ChatEntity chat;
+    @Column("chat_id")
+    private Long chatId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "author_id", nullable = false)
-    private ContactEntity author;
+    @Column("author_id")
+    private Long authorId;
 
-    @Column(nullable = false, length = 1000)
     private String content;
 
-    @Column(name = "created_at", nullable = false)
+    @Column("created_at")
     private LocalDateTime createdAt;
 
     public Long getId() {
         return id;
     }
 
-    public ChatEntity getChat() {
-        return chat;
+    public void setId(Long id) {
+        this.id = id;
     }
 
-    public void setChat(ChatEntity chat) {
-        this.chat = chat;
+    public Long getChatId() {
+        return chatId;
     }
 
-    public ContactEntity getAuthor() {
-        return author;
+    public void setChatId(Long chatId) {
+        this.chatId = chatId;
     }
 
-    public void setAuthor(ContactEntity author) {
-        this.author = author;
+    public Long getAuthorId() {
+        return authorId;
+    }
+
+    public void setAuthorId(Long authorId) {
+        this.authorId = authorId;
     }
 
     public String getContent() {

@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/chats")
@@ -28,29 +28,29 @@ public class ChatRestController {
     }
 
     @GetMapping
-    public List<ChatDto> getAll() {
-        return chatService.getAll().stream().map(ApiMapper::toDto).toList();
+    public Flux<ChatDto> getAll() {
+        return chatService.getAll().map(ApiMapper::toDto);
     }
 
     @GetMapping("/{id}")
-    public ChatDto getById(@PathVariable Long id) {
-        return ApiMapper.toDto(chatService.getById(id));
+    public Mono<ChatDto> getById(@PathVariable Long id) {
+        return chatService.getById(id).map(ApiMapper::toDto);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ChatDto create(@RequestBody ChatUpsertRequest request) {
-        return ApiMapper.toDto(chatService.create(request.title(), request.description(), request.ownerId()));
+    public Mono<ChatDto> create(@RequestBody ChatUpsertRequest request) {
+        return chatService.create(request.title(), request.description(), request.ownerId()).map(ApiMapper::toDto);
     }
 
     @PutMapping("/{id}")
-    public ChatDto update(@PathVariable Long id, @RequestBody ChatUpsertRequest request) {
-        return ApiMapper.toDto(chatService.update(id, request.title(), request.description(), request.ownerId()));
+    public Mono<ChatDto> update(@PathVariable Long id, @RequestBody ChatUpsertRequest request) {
+        return chatService.update(id, request.title(), request.description(), request.ownerId()).map(ApiMapper::toDto);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        chatService.delete(id);
+    public Mono<Void> delete(@PathVariable Long id) {
+        return chatService.delete(id);
     }
 }

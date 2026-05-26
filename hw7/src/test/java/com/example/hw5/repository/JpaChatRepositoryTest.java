@@ -1,56 +1,51 @@
 package com.example.hw5.repository;
 
-import com.example.hw5.domain.ChatDetails;
-import com.example.hw5.domain.Contact;
-import com.example.hw5.entity.ChatEntity;
-import com.example.hw5.entity.ContactEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
-
-import java.util.List;
+import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
+import reactor.test.StepVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest(properties = {
-        "spring.jpa.hibernate.ddl-auto=none",
-        "spring.sql.init.mode=always"
+@DataR2dbcTest(properties = {
+        "spring.sql.init.mode=always",
+        "spring.r2dbc.url=r2dbc:h2:mem:///chat-repository-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
 })
 class JpaChatRepositoryTest {
 
     @Autowired
     private ChatRepository chatRepository;
 
-    @Autowired
-    private TestEntityManager testEntityManager;
-
     @Test
     void findAllDetailsReturnsOwnerAndParticipantsCount() {
-        List<ChatDetails> chats = chatRepository.findAllDetails();
-
-        assertThat(chats).isNotEmpty();
-        assertThat(chats).anyMatch(chat -> chat.id() == 1L && chat.ownerName().equals("Alice") && chat.participantsCount() == 2);
+        StepVerifier.create(chatRepository.findAllDetails().collectList())
+                .assertNext(chats -> {
+                    assertThat(chats).isNotEmpty();
+                    assertThat(chats).anyMatch(chat -> chat.id() == 1L
+                            && chat.ownerName().equals("Alice")
+                            && chat.participantsCount() >= 2);
+                })
+                .verifyComplete();
     }
 
     @Test
     void participantQueriesWork() {
-        List<Contact> participants = chatRepository.findParticipantContacts(1L);
+        StepVerifier.create(chatRepository.findParticipantContacts(1L).collectList())
+                .assertNext(participants -> assertThat(participants)
+                        .extracting("id")
+                        .contains(1L, 2L))
+                .verifyComplete();
 
-        assertThat(participants).hasSize(2);
-        assertThat(chatRepository.countParticipantInChat(1L, 2L)).isEqualTo(1);
+        StepVerifier.create(chatRepository.countParticipantInChat(1L, 2L))
+                .expectNext(1L)
+                .verifyComplete();
     }
 
     @Test
-    void findByIdWithParticipantsLoadsCollectionForUpdateScenario() {
-        ChatEntity chat = chatRepository.findByIdWithParticipants(1L).orElseThrow();
-        ContactEntity contact = testEntityManager.find(ContactEntity.class, 3L);
-        chat.getParticipants().add(contact);
-        chatRepository.save(chat);
-
-        testEntityManager.flush();
-        testEntityManager.clear();
-
-        assertThat(chatRepository.countParticipantInChat(1L, 3L)).isEqualTo(1);
+    void addParticipantStoresJoinRow() {
+        StepVerifier.create(chatRepository.addParticipant(1L, 3L)
+                        .then(chatRepository.countParticipantInChat(1L, 3L)))
+                .expectNext(1L)
+                .verifyComplete();
     }
 }

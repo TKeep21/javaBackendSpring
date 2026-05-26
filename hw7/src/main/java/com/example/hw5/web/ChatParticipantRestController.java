@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/chats/{chatId}/participants")
@@ -27,19 +27,19 @@ public class ChatParticipantRestController {
     }
 
     @GetMapping
-    public List<ContactDto> list(@PathVariable Long chatId) {
-        return participantService.listParticipants(chatId).stream().map(ApiMapper::toDto).toList();
+    public Flux<ContactDto> list(@PathVariable Long chatId) {
+        return participantService.listParticipants(chatId).map(ApiMapper::toDto);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void add(@PathVariable Long chatId, @RequestBody ChatParticipantAddRequest request) {
-        participantService.addParticipant(chatId, request.contactId());
+    public Mono<Void> add(@PathVariable Long chatId, @RequestBody ChatParticipantAddRequest request) {
+        return participantService.addParticipant(chatId, request.contactId());
     }
 
     @DeleteMapping("/{contactId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remove(@PathVariable Long chatId, @PathVariable Long contactId) {
-        participantService.removeParticipant(chatId, contactId);
+    public Mono<Void> remove(@PathVariable Long chatId, @PathVariable Long contactId) {
+        return participantService.removeParticipant(chatId, contactId);
     }
 }

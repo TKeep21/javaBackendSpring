@@ -1,9 +1,7 @@
 package com.example.hw5.service;
 
 import com.example.hw5.domain.ChatMessage;
-import com.example.hw5.entity.ChatEntity;
 import com.example.hw5.entity.ChatMessageEntity;
-import com.example.hw5.entity.ContactEntity;
 import com.example.hw5.exception.NotFoundException;
 import com.example.hw5.exception.ServiceException;
 import com.example.hw5.exception.ValidationException;
@@ -15,7 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 @Service
 public class ChatMessageService {
@@ -33,92 +32,82 @@ public class ChatMessageService {
     }
 
     @Transactional
-    public ChatMessage create(Long chatId, Long authorId, String content) {
-        validateId(chatId, "ID чата");
-        validateId(authorId, "ID автора");
-        validateText(content, "Текст сообщения");
-        try {
-            ChatEntity chat = chatRepository.findByIdWithParticipants(chatId)
-                    .orElseThrow(() -> new NotFoundException("Чат с id=" + chatId + " не найден"));
-            ContactEntity author = contactRepository.findById(authorId)
-                    .orElseThrow(() -> new NotFoundException("Контакт с id=" + authorId + " не найден"));
-            chat.getParticipants().add(author);
-            ChatMessageEntity entity = new ChatMessageEntity();
-            entity.setChat(chat);
-            entity.setAuthor(author);
-            entity.setContent(content.trim());
-            entity.setCreatedAt(LocalDateTime.now());
-            ChatMessageEntity saved = chatMessageRepository.save(entity);
-            return getById(saved.getId());
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при создании сообщения", e);
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public ChatMessage getById(Long id) {
-        validateId(id, "ID сообщения");
-        try {
-            ChatMessageEntity entity = chatMessageRepository.findByIdWithChatAndAuthor(id)
-                    .orElseThrow(() -> new NotFoundException("Сообщение с id=" + id + " не найдено"));
-            return toDomain(entity);
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при получении сообщения", e);
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<ChatMessage> getByChatId(Long chatId) {
-        validateId(chatId, "ID чата");
-        if (!chatRepository.existsById(chatId)) {
-            throw new NotFoundException("Чат с id=" + chatId + " не найден");
-        }
-        try {
-            return chatMessageRepository.findAllByChatIdOrderByCreatedAt(chatId).stream()
-                    .map(this::toDomain)
-                    .toList();
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при получении сообщений чата", e);
-        }
+    public Mono<ChatMessage> create(Long chatId, Long authorId, String content) {
+        return Mono.defer(() -> {
+            validateId(chatId, "ID чата");
+            validateId(authorId, "ID автора");
+            validateText(content, "Текст сообщения");
+            return Mono.zip(
+                            chatRepository.existsById(chatId),
+                            contactRepository.existsById(authorId),
+                            chatRepository.countParticipantInChat(chatId, authorId)
+                    )
+                    .flatMap(checks -> {
+                        if (!checks.getT1()) {
+                            return Mono.error(new NotFoundException("Чат с id=" + chatId + " не найден"));
+                        }
+                        if (!checks.getT2()) {
+                            return Mono.error(new NotFoundException("Контакт с id=" + authorId + " не найден"));
+                        }
+                        Mono<Void> ensureParticipant = checks.getT3() > 0
+                                ? Mono.empty()
+                                : chatRepository.addParticipant(chatId, authorId);
+                        ChatMessageEntity entity = new ChatMessageEntity();
+                        entity.setChatId(chatId);
+                        entity.setAuthorId(authorId);
+                        entity.setContent(content.trim());
+                        entity.setCreatedAt(LocalDateTime.now());
+                        return ensureParticipant
+                                .then(chatMessageRepository.save(entity))
+                                .flatMap(saved -> getById(saved.getId()));
+                    });
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при создании сообщения", e));
     }
 
     @Transactional
-    public ChatMessage update(Long id, String content) {
-        validateId(id, "ID сообщения");
-        validateText(content, "Текст сообщения");
-        try {
-            ChatMessageEntity entity = chatMessageRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("Сообщение с id=" + id + " не найдено"));
-            entity.setContent(content.trim());
-            chatMessageRepository.save(entity);
-            return getById(id);
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при обновлении сообщения", e);
-        }
+    public Mono<ChatMessage> getById(Long id) {
+        return Mono.defer(() -> {
+            validateId(id, "ID сообщения");
+            return chatMessageRepository.findDomainById(id)
+                    .switchIfEmpty(Mono.error(new NotFoundException("Сообщение с id=" + id + " не найдено")));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при получении сообщения", e));
     }
 
     @Transactional
-    public void delete(Long id) {
-        validateId(id, "ID сообщения");
-        if (!chatMessageRepository.existsById(id)) {
-            throw new NotFoundException("Сообщение с id=" + id + " не найдено");
-        }
-        try {
-            chatMessageRepository.deleteById(id);
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при удалении сообщения", e);
-        }
+    public Flux<ChatMessage> getByChatId(Long chatId) {
+        return Flux.defer(() -> {
+            validateId(chatId, "ID чата");
+            return chatRepository.existsById(chatId)
+                    .flatMapMany(exists -> exists
+                            ? chatMessageRepository.findAllByChatIdOrderByCreatedAt(chatId)
+                            : Flux.error(new NotFoundException("Чат с id=" + chatId + " не найден")));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при получении сообщений чата", e));
     }
 
-    private ChatMessage toDomain(ChatMessageEntity entity) {
-        return new ChatMessage(
-                entity.getId(),
-                entity.getChat().getId(),
-                entity.getAuthor().getId(),
-                entity.getAuthor().getName(),
-                entity.getContent(),
-                entity.getCreatedAt()
-        );
+    @Transactional
+    public Mono<ChatMessage> update(Long id, String content) {
+        return Mono.defer(() -> {
+            validateId(id, "ID сообщения");
+            validateText(content, "Текст сообщения");
+            return chatMessageRepository.findById(id)
+                    .switchIfEmpty(Mono.error(new NotFoundException("Сообщение с id=" + id + " не найдено")))
+                    .flatMap(entity -> {
+                        entity.setContent(content.trim());
+                        return chatMessageRepository.save(entity);
+                    })
+                    .flatMap(saved -> getById(saved.getId()));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при обновлении сообщения", e));
+    }
+
+    @Transactional
+    public Mono<Void> delete(Long id) {
+        return Mono.defer(() -> {
+            validateId(id, "ID сообщения");
+            return chatMessageRepository.existsById(id)
+                    .flatMap(exists -> exists
+                            ? chatMessageRepository.deleteById(id)
+                            : Mono.error(new NotFoundException("Сообщение с id=" + id + " не найдено")));
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при удалении сообщения", e));
     }
 
     private void validateId(Long id, String fieldName) {

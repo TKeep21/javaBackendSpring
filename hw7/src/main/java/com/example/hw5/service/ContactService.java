@@ -11,8 +11,8 @@ import com.example.hw5.repository.ContactRepository;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 @Service
 public class ContactService {
@@ -30,77 +30,77 @@ public class ContactService {
     }
 
     @Transactional
-    public Contact create(String name, String email, String phone) {
-        validateText(name, "Имя контакта");
-        validateText(email, "Email");
-        validateText(phone, "Телефон");
-        try {
+    public Mono<Contact> create(String name, String email, String phone) {
+        return Mono.defer(() -> {
+            validateText(name, "Имя контакта");
+            validateText(email, "Email");
+            validateText(phone, "Телефон");
             ContactEntity entity = new ContactEntity();
             entity.setName(name.trim());
             entity.setEmail(email.trim());
             entity.setPhone(phone.trim());
-            return toDomain(contactRepository.save(entity));
-        } catch (RuntimeException e) {
-            throw new ServiceException("Ошибка при создании контакта", e);
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public Contact getById(Long id) {
-        validateId(id, "ID контакта");
-        try {
-            ContactEntity entity = contactRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("Контакт с id=" + id + " не найден"));
-            return toDomain(entity);
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при получении контакта", e);
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<Contact> getAll() {
-        try {
-            return contactRepository.findAll().stream().map(this::toDomain).toList();
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при получении списка контактов", e);
-        }
+            return contactRepository.save(entity).map(this::toDomain);
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при создании контакта", e));
     }
 
     @Transactional
-    public Contact update(Long id, String name, String email, String phone) {
-        validateId(id, "ID контакта");
-        validateText(name, "Имя контакта");
-        validateText(email, "Email");
-        validateText(phone, "Телефон");
-        try {
-            ContactEntity entity = contactRepository.findById(id)
-                    .orElseThrow(() -> new NotFoundException("Контакт с id=" + id + " не найден"));
-            entity.setName(name.trim());
-            entity.setEmail(email.trim());
-            entity.setPhone(phone.trim());
-            return toDomain(contactRepository.save(entity));
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при обновлении контакта", e);
-        }
+    public Mono<Contact> getById(Long id) {
+        return Mono.defer(() -> {
+            validateId(id, "ID контакта");
+            return contactRepository.findById(id)
+                    .switchIfEmpty(Mono.error(new NotFoundException("Контакт с id=" + id + " не найден")))
+                    .map(this::toDomain);
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при получении контакта", e));
     }
 
     @Transactional
-    public void delete(Long id) {
-        validateId(id, "ID контакта");
-        if (!contactRepository.existsById(id)) {
-            throw new NotFoundException("Контакт с id=" + id + " не найден");
-        }
-        if (chatRepository.countByOwner_Id(id) > 0) {
-            throw new ValidationException("Нельзя удалить контакт: он владеет чатами");
-        }
-        if (chatMessageRepository.countByAuthor_Id(id) > 0) {
-            throw new ValidationException("Нельзя удалить контакт: у него есть сообщения в чатах");
-        }
-        try {
-            contactRepository.deleteById(id);
-        } catch (DataAccessException e) {
-            throw new ServiceException("Ошибка при удалении контакта", e);
-        }
+    public Flux<Contact> getAll() {
+        return contactRepository.findAllByOrderByIdAsc()
+                .map(this::toDomain)
+                .onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при получении списка контактов", e));
+    }
+
+    @Transactional
+    public Mono<Contact> update(Long id, String name, String email, String phone) {
+        return Mono.defer(() -> {
+            validateId(id, "ID контакта");
+            validateText(name, "Имя контакта");
+            validateText(email, "Email");
+            validateText(phone, "Телефон");
+            return contactRepository.findById(id)
+                    .switchIfEmpty(Mono.error(new NotFoundException("Контакт с id=" + id + " не найден")))
+                    .flatMap(entity -> {
+                        entity.setName(name.trim());
+                        entity.setEmail(email.trim());
+                        entity.setPhone(phone.trim());
+                        return contactRepository.save(entity);
+                    })
+                    .map(this::toDomain);
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при обновлении контакта", e));
+    }
+
+    @Transactional
+    public Mono<Void> delete(Long id) {
+        return Mono.defer(() -> {
+            validateId(id, "ID контакта");
+            return Mono.zip(
+                            contactRepository.existsById(id),
+                            chatRepository.countByOwnerId(id),
+                            chatMessageRepository.countByAuthorId(id)
+                    )
+                    .flatMap(checks -> {
+                        if (!checks.getT1()) {
+                            return Mono.error(new NotFoundException("Контакт с id=" + id + " не найден"));
+                        }
+                        if (checks.getT2() > 0) {
+                            return Mono.error(new ValidationException("Нельзя удалить контакт: он владеет чатами"));
+                        }
+                        if (checks.getT3() > 0) {
+                            return Mono.error(new ValidationException("Нельзя удалить контакт: у него есть сообщения в чатах"));
+                        }
+                        return contactRepository.deleteById(id);
+                    });
+        }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при удалении контакта", e));
     }
 
     private Contact toDomain(ContactEntity entity) {
