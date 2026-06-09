@@ -4,8 +4,10 @@ import com.example.hw5.domain.Contact;
 import com.example.hw5.exception.NotFoundException;
 import com.example.hw5.exception.ServiceException;
 import com.example.hw5.exception.ValidationException;
+import com.example.hw5.report.service.ReportEventPublisher;
 import com.example.hw5.repository.ChatRepository;
 import com.example.hw5.repository.ContactRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +19,14 @@ public class ChatParticipantService {
 
     private final ChatRepository chatRepository;
     private final ContactRepository contactRepository;
+    private final ReportEventPublisher reportEventPublisher;
 
     public ChatParticipantService(ChatRepository chatRepository,
-                                  ContactRepository contactRepository) {
+                                  ContactRepository contactRepository,
+                                  ObjectProvider<ReportEventPublisher> reportEventPublisher) {
         this.chatRepository = chatRepository;
         this.contactRepository = contactRepository;
+        this.reportEventPublisher = reportEventPublisher.getIfAvailable(() -> ReportEventPublisher.NOOP);
     }
 
     @Transactional
@@ -44,7 +49,8 @@ public class ChatParticipantService {
                         if (checks.getT3() > 0) {
                             return Mono.error(new ValidationException("Контакт уже является участником чата"));
                         }
-                        return chatRepository.addParticipant(chatId, contactId);
+                        return chatRepository.addParticipant(chatId, contactId)
+                                .then(publishEvent("PARTICIPANT_ADDED", "CHAT", chatId, new ParticipantPayload(chatId, contactId)));
                     });
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при добавлении участника", e));
     }
@@ -64,10 +70,14 @@ public class ChatParticipantService {
                         }
                         return chatRepository.removeParticipant(chatId, contactId)
                                 .flatMap(rowsUpdated -> rowsUpdated > 0
-                                        ? Mono.<Void>empty()
+                                        ? publishEvent("PARTICIPANT_REMOVED", "CHAT", chatId, new ParticipantPayload(chatId, contactId))
                                         : Mono.error(new NotFoundException("Участник не найден в этом чате")));
                     });
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при удалении участника", e));
+    }
+
+    private Mono<Void> publishEvent(String eventType, String aggregateType, Long aggregateId, Object payload) {
+        return reportEventPublisher.publish(eventType, aggregateType, aggregateId, payload);
     }
 
     @Transactional
@@ -85,5 +95,8 @@ public class ChatParticipantService {
         if (id == null || id <= 0) {
             throw new ValidationException(fieldName + " должен быть положительным");
         }
+    }
+
+    private record ParticipantPayload(Long chatId, Long contactId) {
     }
 }
