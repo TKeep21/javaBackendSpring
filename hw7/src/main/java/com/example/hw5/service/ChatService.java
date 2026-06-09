@@ -6,8 +6,10 @@ import com.example.hw5.entity.ContactEntity;
 import com.example.hw5.exception.NotFoundException;
 import com.example.hw5.exception.ServiceException;
 import com.example.hw5.exception.ValidationException;
+import com.example.hw5.report.service.ReportEventPublisher;
 import com.example.hw5.repository.ChatRepository;
 import com.example.hw5.repository.ContactRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +21,14 @@ public class ChatService {
 
     private final ChatRepository chatRepository;
     private final ContactRepository contactRepository;
+    private final ReportEventPublisher reportEventPublisher;
 
     public ChatService(ChatRepository chatRepository,
-                       ContactRepository contactRepository) {
+                       ContactRepository contactRepository,
+                       ObjectProvider<ReportEventPublisher> reportEventPublisher) {
         this.chatRepository = chatRepository;
         this.contactRepository = contactRepository;
+        this.reportEventPublisher = reportEventPublisher.getIfAvailable(() -> ReportEventPublisher.NOOP);
     }
 
     @Transactional
@@ -40,7 +45,8 @@ public class ChatService {
                         chat.setOwnerId(owner.getId());
                         return chatRepository.save(chat);
                     })
-                    .flatMap(saved -> getById(saved.getId()));
+                    .flatMap(saved -> getById(saved.getId()))
+                    .flatMap(chat -> publishEvent("CHAT_CREATED", "CHAT", chat.id(), chat).thenReturn(chat));
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при создании чата", e));
     }
 
@@ -79,7 +85,8 @@ public class ChatService {
                         entity.setOwnerId(owner.getId());
                         return chatRepository.save(entity);
                     })
-                    .flatMap(saved -> getById(saved.getId()));
+                    .flatMap(saved -> getById(saved.getId()))
+                    .flatMap(chat -> publishEvent("CHAT_UPDATED", "CHAT", chat.id(), chat).thenReturn(chat));
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при обновлении чата", e));
     }
 
@@ -89,8 +96,14 @@ public class ChatService {
             validateId(id, "ID чата");
             return chatRepository.findById(id)
                     .switchIfEmpty(Mono.error(new NotFoundException("Чат с id=" + id + " не найден")))
-                    .flatMap(entity -> chatRepository.removeParticipantsByChatId(id).then(chatRepository.delete(entity)));
+                    .flatMap(entity -> chatRepository.removeParticipantsByChatId(id)
+                            .then(chatRepository.delete(entity))
+                            .then(publishEvent("CHAT_DELETED", "CHAT", id, new DeletedPayload(id))));
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при удалении чата", e));
+    }
+
+    private Mono<Void> publishEvent(String eventType, String aggregateType, Long aggregateId, Object payload) {
+        return reportEventPublisher.publish(eventType, aggregateType, aggregateId, payload);
     }
 
     private void validateId(Long id, String fieldName) {
@@ -111,5 +124,8 @@ public class ChatService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private record DeletedPayload(Long id) {
     }
 }

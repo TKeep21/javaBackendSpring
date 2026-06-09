@@ -1,6 +1,7 @@
 const state = {
     chats: [],
     contacts: [],
+    reports: [],
     selectedChatId: null,
     editingChatId: null,
     editingContactId: null
@@ -9,11 +10,14 @@ const state = {
 const ui = {
     viewChats: document.getElementById('view-chats'),
     viewContacts: document.getElementById('view-contacts'),
+    viewReports: document.getElementById('view-reports'),
     goChats: document.getElementById('goChats'),
     goContacts: document.getElementById('goContacts'),
+    goReports: document.getElementById('goReports'),
     status: document.getElementById('status'),
     chatsTableBody: document.querySelector('#chatsTable tbody'),
     contactsTableBody: document.querySelector('#contactsTable tbody'),
+    reportsTableBody: document.querySelector('#reportsTable tbody'),
     chatForm: document.getElementById('chatForm'),
     chatFormTitle: document.getElementById('chatFormTitle'),
     chatTitle: document.getElementById('chatTitle'),
@@ -34,8 +38,13 @@ const ui = {
     messageForm: document.getElementById('messageForm'),
     messageAuthorId: document.getElementById('messageAuthorId'),
     messageContent: document.getElementById('messageContent'),
-    messagesList: document.getElementById('messagesList')
+    messagesList: document.getElementById('messagesList'),
+    reportForm: document.getElementById('reportForm'),
+    reportPeriodStart: document.getElementById('reportPeriodStart'),
+    reportPeriodEnd: document.getElementById('reportPeriodEnd')
 };
+
+const apiBaseUrl = window.location.protocol === 'file:' ? 'http://localhost:8080' : '';
 
 function showStatus(message, isError = false) {
     ui.status.textContent = message;
@@ -45,10 +54,15 @@ function showStatus(message, isError = false) {
 }
 
 async function api(path, options = {}) {
-    const response = await fetch(path, {
-        headers: { 'Content-Type': 'application/json' },
-        ...options
-    });
+    let response;
+    try {
+        response = await fetch(`${apiBaseUrl}${path}`, {
+            headers: { 'Content-Type': 'application/json' },
+            ...options
+        });
+    } catch (error) {
+        throw new Error('Не удалось выполнить запрос. Проверь, что приложение запущено на http://localhost:8080 и Kafka поднята через docker compose.');
+    }
     if (!response.ok) {
         let errorMessage = `HTTP ${response.status}`;
         try {
@@ -68,11 +82,24 @@ async function api(path, options = {}) {
 function showView(viewName) {
     ui.viewChats.classList.remove('active');
     ui.viewContacts.classList.remove('active');
+    ui.viewReports.classList.remove('active');
     if (viewName === 'contacts') {
         ui.viewContacts.classList.add('active');
+    } else if (viewName === 'reports') {
+        ui.viewReports.classList.add('active');
+        loadReports().catch(error => showStatus(error.message, true));
     } else {
         ui.viewChats.classList.add('active');
     }
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
 }
 
 function fillContactSelect(select, selectedValue) {
@@ -138,6 +165,35 @@ function renderChats() {
     }
 }
 
+async function loadReports() {
+    state.reports = await api('/api/reports');
+    renderReports();
+}
+
+function renderReports() {
+    ui.reportsTableBody.innerHTML = '';
+    for (const report of state.reports) {
+        const updatedAt = (report.updatedAt || '').replace('T', ' ');
+        const body = report.body
+            ? `<details><summary>Тело отчета</summary><pre>${escapeHtml(report.body)}</pre></details>`
+            : '';
+        const error = report.errorMessage
+            ? `<div class="error-text">${escapeHtml(report.errorMessage)}</div>`
+            : '';
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${report.id}</td>
+            <td>${report.periodStart} - ${report.periodEnd}</td>
+            <td><span class="status-pill">${escapeHtml(report.status)}</span>${error}${body}</td>
+            <td>${updatedAt}</td>
+            <td>
+                <button type="button" data-action="delete-report" data-id="${report.id}">Удалить</button>
+            </td>
+        `;
+        ui.reportsTableBody.appendChild(row);
+    }
+}
+
 function resetChatForm() {
     state.editingChatId = null;
     ui.chatFormTitle.textContent = 'Создать чат';
@@ -193,6 +249,7 @@ async function loadMessages(chatId) {
 async function init() {
     ui.goChats.addEventListener('click', () => showView('chats'));
     ui.goContacts.addEventListener('click', () => showView('contacts'));
+    ui.goReports.addEventListener('click', () => showView('reports'));
     ui.chatCancelEdit.addEventListener('click', resetChatForm);
     ui.contactCancelEdit.addEventListener('click', resetContactForm);
 
@@ -396,8 +453,44 @@ async function init() {
         }
     });
 
+    ui.reportForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const payload = {
+            periodStart: ui.reportPeriodStart.value,
+            periodEnd: ui.reportPeriodEnd.value
+        };
+        try {
+            await api('/api/reports', { method: 'POST', body: JSON.stringify(payload) });
+            showStatus('Запрос на формирование отчета отправлен');
+            setTimeout(() => loadReports().catch(error => showStatus(error.message, true)), 500);
+        } catch (error) {
+            showStatus(error.message, true);
+        }
+    });
+
+    ui.reportsTableBody.addEventListener('click', async (event) => {
+        const button = event.target.closest('button');
+        if (!button || button.dataset.action !== 'delete-report') {
+            return;
+        }
+        const id = Number(button.dataset.id);
+        try {
+            await api(`/api/reports/${id}`, { method: 'DELETE' });
+            showStatus('Запрос на удаление отчета отправлен');
+            setTimeout(() => loadReports().catch(error => showStatus(error.message, true)), 500);
+        } catch (error) {
+            showStatus(error.message, true);
+        }
+    });
+
     await loadContacts();
     await loadChats();
+    await loadReports();
+    setInterval(() => {
+        if (ui.viewReports.classList.contains('active')) {
+            loadReports().catch(error => showStatus(error.message, true));
+        }
+    }, 3000);
 }
 
 init().catch(error => showStatus(error.message, true));

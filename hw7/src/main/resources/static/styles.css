@@ -88,6 +88,37 @@ button {
     gap: 8px;
 }
 
+.reports-layout {
+    grid-template-columns: minmax(520px, 2fr) minmax(280px, 1fr);
+}
+
+.status-pill {
+    display: inline-block;
+    border: 1px solid #c7d2e1;
+    background: #eef4fb;
+    border-radius: 4px;
+    padding: 3px 6px;
+    margin-bottom: 6px;
+}
+
+.error-text {
+    color: #9d1c1c;
+    margin: 4px 0;
+}
+
+details {
+    margin-top: 6px;
+}
+
+pre {
+    max-width: 640px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: #f8fafc;
+    border: 1px solid #dde1e7;
+    padding: 8px;
+}
+
 .workspace {
     margin-top: 18px;
 }

@@ -5,9 +5,11 @@ import com.example.hw5.entity.ContactEntity;
 import com.example.hw5.exception.NotFoundException;
 import com.example.hw5.exception.ServiceException;
 import com.example.hw5.exception.ValidationException;
+import com.example.hw5.report.service.ReportEventPublisher;
 import com.example.hw5.repository.ChatMessageRepository;
 import com.example.hw5.repository.ChatRepository;
 import com.example.hw5.repository.ContactRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,13 +22,16 @@ public class ContactService {
     private final ContactRepository contactRepository;
     private final ChatRepository chatRepository;
     private final ChatMessageRepository chatMessageRepository;
+    private final ReportEventPublisher reportEventPublisher;
 
     public ContactService(ContactRepository contactRepository,
                           ChatRepository chatRepository,
-                          ChatMessageRepository chatMessageRepository) {
+                          ChatMessageRepository chatMessageRepository,
+                          ObjectProvider<ReportEventPublisher> reportEventPublisher) {
         this.contactRepository = contactRepository;
         this.chatRepository = chatRepository;
         this.chatMessageRepository = chatMessageRepository;
+        this.reportEventPublisher = reportEventPublisher.getIfAvailable(() -> ReportEventPublisher.NOOP);
     }
 
     @Transactional
@@ -39,7 +44,10 @@ public class ContactService {
             entity.setName(name.trim());
             entity.setEmail(email.trim());
             entity.setPhone(phone.trim());
-            return contactRepository.save(entity).map(this::toDomain);
+            return contactRepository.save(entity)
+                    .map(this::toDomain)
+                    .flatMap(contact -> publishEvent("CONTACT_CREATED", "CONTACT", contact.id(), contact)
+                            .thenReturn(contact));
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при создании контакта", e));
     }
 
@@ -75,7 +83,9 @@ public class ContactService {
                         entity.setPhone(phone.trim());
                         return contactRepository.save(entity);
                     })
-                    .map(this::toDomain);
+                    .map(this::toDomain)
+                    .flatMap(contact -> publishEvent("CONTACT_UPDATED", "CONTACT", contact.id(), contact)
+                            .thenReturn(contact));
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при обновлении контакта", e));
     }
 
@@ -98,9 +108,14 @@ public class ContactService {
                         if (checks.getT3() > 0) {
                             return Mono.error(new ValidationException("Нельзя удалить контакт: у него есть сообщения в чатах"));
                         }
-                        return contactRepository.deleteById(id);
+                        return contactRepository.deleteById(id)
+                                .then(publishEvent("CONTACT_DELETED", "CONTACT", id, new DeletedPayload(id)));
                     });
         }).onErrorMap(DataAccessException.class, e -> new ServiceException("Ошибка при удалении контакта", e));
+    }
+
+    private Mono<Void> publishEvent(String eventType, String aggregateType, Long aggregateId, Object payload) {
+        return reportEventPublisher.publish(eventType, aggregateType, aggregateId, payload);
     }
 
     private Contact toDomain(ContactEntity entity) {
@@ -117,5 +132,8 @@ public class ContactService {
         if (value == null || value.trim().isEmpty()) {
             throw new ValidationException(fieldName + " не должен быть пустым");
         }
+    }
+
+    private record DeletedPayload(Long id) {
     }
 }
