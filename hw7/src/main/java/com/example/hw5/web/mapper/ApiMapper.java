@@ -28,7 +28,10 @@ public final class ApiMapper {
                 contact.id(),
                 contact.name(),
                 contact.email(),
-                contact.phone()
+                contact.phone(),
+                contact.userId(),
+                contact.username(),
+                contact.roles()
         );
     }
 

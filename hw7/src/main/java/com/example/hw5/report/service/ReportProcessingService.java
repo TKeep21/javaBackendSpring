@@ -57,6 +57,8 @@ public class ReportProcessingService {
                     entity.setEventType(message.eventType());
                     entity.setAggregateType(message.aggregateType());
                     entity.setAggregateId(message.aggregateId());
+                    entity.setActorUserId(message.actorUserId());
+                    entity.setActorUsername(message.actorUsername());
                     entity.setPayload(message.payload());
                     entity.setOccurredAt(message.occurredAt());
                     entity.setSavedAt(LocalDateTime.now());
@@ -183,9 +185,11 @@ public class ReportProcessingService {
     private String buildBody(LocalDate periodStart, LocalDate periodEnd, List<ReportEventEntity> events) {
         Map<String, Long> byType = new LinkedHashMap<>();
         Map<String, Long> byAggregate = new LinkedHashMap<>();
+        Map<String, Long> byActor = new LinkedHashMap<>();
         for (ReportEventEntity event : events) {
             byType.merge(event.getEventType(), 1L, Long::sum);
             byAggregate.merge(event.getAggregateType(), 1L, Long::sum);
+            byActor.merge(actorLabel(event), 1L, Long::sum);
         }
 
         StringBuilder builder = new StringBuilder();
@@ -195,6 +199,8 @@ public class ReportProcessingService {
         appendCounters(builder, byType);
         builder.append('\n').append("События по сущностям:").append('\n');
         appendCounters(builder, byAggregate);
+        builder.append('\n').append("События по пользователям:").append('\n');
+        appendCounters(builder, byActor);
         builder.append('\n').append("Детализация:").append('\n');
         for (ReportEventEntity event : events) {
             builder.append("- ")
@@ -205,6 +211,8 @@ public class ReportProcessingService {
                     .append(event.getAggregateType())
                     .append("#")
                     .append(event.getAggregateId() == null ? "-" : event.getAggregateId())
+                    .append(" | actor=")
+                    .append(actorLabel(event))
                     .append(" | ")
                     .append(event.getPayload())
                     .append('\n');
@@ -220,6 +228,16 @@ public class ReportProcessingService {
         for (Map.Entry<String, Long> entry : counters.entrySet()) {
             builder.append("- ").append(entry.getKey()).append(": ").append(entry.getValue()).append('\n');
         }
+    }
+
+    private String actorLabel(ReportEventEntity event) {
+        if (event.getActorUsername() == null || event.getActorUsername().isBlank()) {
+            return "unknown";
+        }
+        if (event.getActorUserId() == null) {
+            return event.getActorUsername();
+        }
+        return event.getActorUsername() + "#" + event.getActorUserId();
     }
 
     private void validatePeriod(LocalDate periodStart, LocalDate periodEnd) {

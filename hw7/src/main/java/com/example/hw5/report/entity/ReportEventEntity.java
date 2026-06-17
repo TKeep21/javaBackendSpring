@@ -24,6 +24,12 @@ public class ReportEventEntity {
     @Column("aggregate_id")
     private Long aggregateId;
 
+    @Column("actor_user_id")
+    private Long actorUserId;
+
+    @Column("actor_username")
+    private String actorUsername;
+
     private String payload;
 
     @Column("occurred_at")
@@ -70,6 +76,22 @@ public class ReportEventEntity {
 
     public void setAggregateId(Long aggregateId) {
         this.aggregateId = aggregateId;
+    }
+
+    public Long getActorUserId() {
+        return actorUserId;
+    }
+
+    public void setActorUserId(Long actorUserId) {
+        this.actorUserId = actorUserId;
+    }
+
+    public String getActorUsername() {
+        return actorUsername;
+    }
+
+    public void setActorUsername(String actorUsername) {
+        this.actorUsername = actorUsername;
     }
 
     public String getPayload() {

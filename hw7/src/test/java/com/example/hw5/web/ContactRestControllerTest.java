@@ -1,5 +1,6 @@
 package com.example.hw5.web;
 
+import com.example.hw5.config.SecurityConfig;
 import com.example.hw5.domain.Contact;
 import com.example.hw5.service.ContactService;
 import org.junit.jupiter.api.Test;
@@ -8,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.WebFluxTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -16,7 +18,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @WebFluxTest(ContactRestController.class)
-@Import(RestExceptionHandler.class)
+@Import({RestExceptionHandler.class, SecurityConfig.class})
+@WithMockUser(roles = "ADMIN")
 class ContactRestControllerTest {
 
     @Autowired
@@ -27,7 +30,7 @@ class ContactRestControllerTest {
 
     @Test
     void getAllReturnsContacts() {
-        when(contactService.getAll()).thenReturn(Flux.just(new Contact(1L, "Alice", "alice@example.com", "+1")));
+        when(contactService.getAll()).thenReturn(Flux.just(contact(1L, "Alice", "alice@example.com", "+1")));
 
         webTestClient.get().uri("/api/contacts")
                 .exchange()
@@ -38,7 +41,7 @@ class ContactRestControllerTest {
 
     @Test
     void getByIdReturnsContact() {
-        when(contactService.getById(3L)).thenReturn(Mono.just(new Contact(3L, "Bob", "bob@example.com", "+2")));
+        when(contactService.getById(3L)).thenReturn(Mono.just(contact(3L, "Bob", "bob@example.com", "+2")));
 
         webTestClient.get().uri("/api/contacts/3")
                 .exchange()
@@ -49,11 +52,11 @@ class ContactRestControllerTest {
 
     @Test
     void createReturnsCreated() {
-        when(contactService.create("Kate", "kate@example.com", "+3"))
-                .thenReturn(Mono.just(new Contact(7L, "Kate", "kate@example.com", "+3")));
+        when(contactService.create("Kate", "kate@example.com", "+3", "kate", "secret", java.util.Set.of("ROLE_USER")))
+                .thenReturn(Mono.just(contact(7L, "Kate", "kate@example.com", "+3")));
 
         webTestClient.post().uri("/api/contacts")
-                .bodyValue(new Request("Kate", "kate@example.com", "+3"))
+                .bodyValue(new Request("Kate", "kate@example.com", "+3", "kate", "secret", java.util.Set.of("ROLE_USER")))
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
@@ -62,11 +65,11 @@ class ContactRestControllerTest {
 
     @Test
     void updateReturnsUpdated() {
-        when(contactService.update(7L, "Kate2", "kate2@example.com", "+4"))
-                .thenReturn(Mono.just(new Contact(7L, "Kate2", "kate2@example.com", "+4")));
+        when(contactService.update(7L, "Kate2", "kate2@example.com", "+4", "kate2", "", java.util.Set.of("ROLE_USER")))
+                .thenReturn(Mono.just(contact(7L, "Kate2", "kate2@example.com", "+4")));
 
         webTestClient.put().uri("/api/contacts/7")
-                .bodyValue(new Request("Kate2", "kate2@example.com", "+4"))
+                .bodyValue(new Request("Kate2", "kate2@example.com", "+4", "kate2", "", java.util.Set.of("ROLE_USER")))
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -84,6 +87,10 @@ class ContactRestControllerTest {
         verify(contactService).delete(ArgumentMatchers.eq(4L));
     }
 
-    private record Request(String name, String email, String phone) {
+    private Contact contact(Long id, String name, String email, String phone) {
+        return new Contact(id, name, email, phone, id, name.toLowerCase(), java.util.Set.of("ROLE_USER"));
+    }
+
+    private record Request(String name, String email, String phone, String username, String password, java.util.Set<String> roles) {
     }
 }

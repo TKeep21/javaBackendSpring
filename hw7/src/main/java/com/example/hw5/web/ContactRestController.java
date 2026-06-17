@@ -40,12 +40,27 @@ public class ContactRestController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<ContactDto> create(@RequestBody ContactUpsertRequest request) {
-        return contactService.create(request.name(), request.email(), request.phone()).map(ApiMapper::toDto);
+        return contactService.create(
+                request.name(),
+                request.email(),
+                request.phone(),
+                request.username(),
+                request.password(),
+                request.roles()
+        ).map(ApiMapper::toDto);
     }
 
     @PutMapping("/{id}")
     public Mono<ContactDto> update(@PathVariable Long id, @RequestBody ContactUpsertRequest request) {
-        return contactService.update(id, request.name(), request.email(), request.phone()).map(ApiMapper::toDto);
+        return contactService.update(
+                id,
+                request.name(),
+                request.email(),
+                request.phone(),
+                request.username(),
+                request.password(),
+                request.roles()
+        ).map(ApiMapper::toDto);
     }
 
     @DeleteMapping("/{id}")

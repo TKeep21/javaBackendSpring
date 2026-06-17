@@ -1,6 +1,7 @@
 package com.example.hw5.entity;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
 @Table(name = "contacts")
@@ -14,6 +15,9 @@ public class ContactEntity {
     private String email;
 
     private String phone;
+
+    @Column("user_id")
+    private Long userId;
 
     public Long getId() {
         return id;
@@ -45,5 +49,13 @@ public class ContactEntity {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 }

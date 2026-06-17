@@ -1,6 +1,7 @@
 package com.example.hw5.repository;
 
 import com.example.hw5.entity.ContactEntity;
+import com.example.hw5.entity.UserEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
@@ -17,14 +18,26 @@ class JpaContactRepositoryTest {
     @Autowired
     private ContactRepository contactRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @Test
     void saveAndFindById() {
-        ContactEntity entity = new ContactEntity();
-        entity.setName("Diana");
-        entity.setEmail("diana@example.com");
-        entity.setPhone("+70000000004");
+        UserEntity user = new UserEntity();
+        user.setUsername("diana");
+        user.setPasswordHash("$2a$10$hashhashhashhashhashhashhashhashhashhashhashhashhashha");
+        user.setEnabled(true);
 
-        StepVerifier.create(contactRepository.save(entity).flatMap(saved -> contactRepository.findById(saved.getId())))
+        StepVerifier.create(userRepository.save(user)
+                        .flatMap(savedUser -> {
+                            ContactEntity entity = new ContactEntity();
+                            entity.setName("Diana");
+                            entity.setEmail("diana@example.com");
+                            entity.setPhone("+70000000004");
+                            entity.setUserId(savedUser.getId());
+                            return contactRepository.save(entity);
+                        })
+                        .flatMap(saved -> contactRepository.findById(saved.getId())))
                 .assertNext(reloaded -> {
                     assertThat(reloaded.getName()).isEqualTo("Diana");
                     assertThat(reloaded.getEmail()).isEqualTo("diana@example.com");

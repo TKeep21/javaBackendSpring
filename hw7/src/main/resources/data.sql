@@ -1,7 +1,18 @@
-insert into contacts(name, email, phone) values
-('Alice', 'alice@example.com', '+70000000001'),
-('Bob', 'bob@example.com', '+70000000002'),
-('Charlie', 'charlie@example.com', '+70000000003');
+insert into users(username, password_hash, enabled) values
+('alice', '$2y$10$7TfRhkAUmQyEHODYIzzjyu10nxJjaxYVKPOc1ZkaJdY9xUF8irfjO', true),
+('bob', '$2y$10$7TfRhkAUmQyEHODYIzzjyu10nxJjaxYVKPOc1ZkaJdY9xUF8irfjO', true),
+('charlie', '$2y$10$7TfRhkAUmQyEHODYIzzjyu10nxJjaxYVKPOc1ZkaJdY9xUF8irfjO', true);
+
+insert into user_roles(user_id, role) values
+((select id from users where username = 'alice'), 'ROLE_USER'),
+((select id from users where username = 'alice'), 'ROLE_ADMIN'),
+((select id from users where username = 'bob'), 'ROLE_USER'),
+((select id from users where username = 'charlie'), 'ROLE_USER');
+
+insert into contacts(name, email, phone, user_id) values
+('Alice', 'alice@example.com', '+70000000001', (select id from users where username = 'alice')),
+('Bob', 'bob@example.com', '+70000000002', (select id from users where username = 'bob')),
+('Charlie', 'charlie@example.com', '+70000000003', (select id from users where username = 'charlie'));
 
 insert into chats(title, description, owner_id) values
 ('Backend Team', 'Main backend chat', (select id from contacts where email = 'alice@example.com')),

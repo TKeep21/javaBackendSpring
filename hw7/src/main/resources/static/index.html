@@ -13,6 +13,9 @@
         <button id="goChats" type="button">Главная (чаты)</button>
         <button id="goContacts" type="button">Контакты</button>
         <button id="goReports" type="button">Отчеты</button>
+        <form class="logout-form" method="post" action="/logout">
+            <button type="submit">Выйти</button>
+        </form>
     </nav>
 </header>
 
@@ -70,9 +73,6 @@
                 <div>
                     <h3>Сообщения</h3>
                     <form id="messageForm">
-                        <label>Автор
-                            <select id="messageAuthorId" required></select>
-                        </label>
                         <label>Текст
                             <textarea id="messageContent" required rows="2"></textarea>
                         </label>
@@ -95,6 +95,8 @@
                         <th>Имя</th>
                         <th>Email</th>
                         <th>Телефон</th>
+                        <th>Логин</th>
+                        <th>Роли</th>
                         <th>Действия</th>
                     </tr>
                     </thead>
@@ -112,6 +114,16 @@
                     </label>
                     <label>Телефон
                         <input id="contactPhone" required>
+                    </label>
+                    <label>Логин
+                        <input id="contactUsername" required>
+                    </label>
+                    <label>Пароль
+                        <input id="contactPassword" type="password">
+                    </label>
+                    <label>
+                        <input id="contactAdmin" type="checkbox">
+                        Администратор
                     </label>
                     <div class="actions">
                         <button type="submit">Сохранить</button>
