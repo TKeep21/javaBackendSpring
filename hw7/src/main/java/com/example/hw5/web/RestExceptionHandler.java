@@ -4,6 +4,7 @@ import com.example.hw5.exception.NotFoundException;
 import com.example.hw5.exception.ValidationException;
 import com.example.hw5.web.dto.ApiErrorDto;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -25,6 +26,12 @@ public class RestExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Mono<ApiErrorDto> handleValidation(ValidationException ex, ServerWebExchange exchange) {
         return Mono.just(toError(HttpStatus.BAD_REQUEST, ex.getMessage(), exchange));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public Mono<ApiErrorDto> handleAccessDenied(AccessDeniedException ex, ServerWebExchange exchange) {
+        return Mono.just(toError(HttpStatus.FORBIDDEN, ex.getMessage(), exchange));
     }
 
     @ExceptionHandler(Exception.class)

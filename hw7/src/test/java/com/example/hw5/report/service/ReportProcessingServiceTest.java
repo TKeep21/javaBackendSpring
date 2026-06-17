@@ -43,6 +43,8 @@ class ReportProcessingServiceTest {
                 "MESSAGE_CREATED",
                 "MESSAGE",
                 42L,
+                1L,
+                "alice",
                 "{\"content\":\"hello\"}",
                 LocalDateTime.of(2026, 6, 9, 12, 0)
         );
@@ -55,7 +57,7 @@ class ReportProcessingServiceTest {
                 .assertNext(report -> {
                     assertThat(report.getStatus()).isEqualTo(ReportStatus.FORMED.getDisplayName());
                     assertThat(report.getRequestId()).isEqualTo(command.requestId());
-                    assertThat(report.getBody()).contains("Всего событий: 1", "MESSAGE_CREATED");
+                    assertThat(report.getBody()).contains("Всего событий: 1", "MESSAGE_CREATED", "alice#1");
                 })
                 .verifyComplete();
     }

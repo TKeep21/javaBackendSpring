@@ -6,6 +6,8 @@ import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.Set;
+
 @Repository
 public class ChatRepositoryCustomImpl implements ChatRepositoryCustom {
 
@@ -32,9 +34,10 @@ public class ChatRepositoryCustomImpl implements ChatRepositoryCustom {
     @Override
     public Flux<Contact> findParticipantContacts(Long chatId) {
         return databaseClient.sql("""
-                        select c.id, c.name, c.email, c.phone
+                        select c.id, c.name, c.email, c.phone, c.user_id, u.username
                         from chat_participants cp
                         join contacts c on c.id = cp.contact_id
+                        join users u on u.id = c.user_id
                         where cp.chat_id = :chatId
                         order by c.id
                         """)
@@ -43,7 +46,10 @@ public class ChatRepositoryCustomImpl implements ChatRepositoryCustom {
                         row.get("id", Long.class),
                         row.get("name", String.class),
                         row.get("email", String.class),
-                        row.get("phone", String.class)
+                        row.get("phone", String.class),
+                        row.get("user_id", Long.class),
+                        row.get("username", String.class),
+                        Set.of()
                 ))
                 .all();
     }

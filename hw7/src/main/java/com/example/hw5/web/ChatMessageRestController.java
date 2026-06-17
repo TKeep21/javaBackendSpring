@@ -1,5 +1,7 @@
 package com.example.hw5.web;
 
+import com.example.hw5.security.ChatAccessService;
+import com.example.hw5.security.CurrentUserService;
 import com.example.hw5.service.ChatMessageService;
 import com.example.hw5.web.dto.ChatMessageCreateRequest;
 import com.example.hw5.web.dto.ChatMessageDto;
@@ -23,35 +25,53 @@ import reactor.core.publisher.Mono;
 public class ChatMessageRestController {
 
     private final ChatMessageService chatMessageService;
+    private final ChatAccessService chatAccessService;
+    private final CurrentUserService currentUserService;
 
-    public ChatMessageRestController(ChatMessageService chatMessageService) {
+    public ChatMessageRestController(ChatMessageService chatMessageService,
+                                     ChatAccessService chatAccessService,
+                                     CurrentUserService currentUserService) {
         this.chatMessageService = chatMessageService;
+        this.chatAccessService = chatAccessService;
+        this.currentUserService = currentUserService;
     }
 
     @GetMapping("/chats/{chatId}/messages")
     public Flux<ChatMessageDto> listByChat(@PathVariable Long chatId) {
-        return chatMessageService.getByChatId(chatId).map(ApiMapper::toDto);
+        return chatAccessService.ensureParticipant(chatId)
+                .thenMany(chatMessageService.getByChatId(chatId))
+                .map(ApiMapper::toDto);
     }
 
     @GetMapping("/messages/{id}")
     public Mono<ChatMessageDto> getById(@PathVariable Long id) {
-        return chatMessageService.getById(id).map(ApiMapper::toDto);
+        return chatMessageService.getById(id)
+                .flatMap(message -> chatAccessService.ensureParticipant(message.chatId()).thenReturn(message))
+                .map(ApiMapper::toDto);
     }
 
     @PostMapping("/chats/{chatId}/messages")
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<ChatMessageDto> create(@PathVariable Long chatId, @RequestBody ChatMessageCreateRequest request) {
-        return chatMessageService.create(chatId, request.authorId(), request.content()).map(ApiMapper::toDto);
+        return chatAccessService.ensureParticipant(chatId)
+                .then(currentUserService.currentContactId())
+                .flatMap(authorId -> chatMessageService.create(chatId, authorId, request.content()))
+                .map(ApiMapper::toDto);
     }
 
     @PutMapping("/messages/{id}")
     public Mono<ChatMessageDto> update(@PathVariable Long id, @RequestBody ChatMessageUpdateRequest request) {
-        return chatMessageService.update(id, request.content()).map(ApiMapper::toDto);
+        return chatMessageService.getById(id)
+                .flatMap(message -> chatAccessService.ensureParticipant(message.chatId()).thenReturn(message))
+                .flatMap(message -> chatMessageService.update(id, request.content()))
+                .map(ApiMapper::toDto);
     }
 
     @DeleteMapping("/messages/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> delete(@PathVariable Long id) {
-        return chatMessageService.delete(id);
+        return chatMessageService.getById(id)
+                .flatMap(message -> chatAccessService.ensureParticipant(message.chatId()))
+                .then(chatMessageService.delete(id));
     }
 }

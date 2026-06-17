@@ -1,6 +1,9 @@
 package com.example.hw5.web;
 
+import com.example.hw5.config.SecurityConfig;
 import com.example.hw5.domain.ChatMessage;
+import com.example.hw5.security.ChatAccessService;
+import com.example.hw5.security.CurrentUserService;
 import com.example.hw5.service.ChatMessageService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -8,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.WebFluxTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -18,7 +22,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @WebFluxTest(ChatMessageRestController.class)
-@Import(RestExceptionHandler.class)
+@Import({RestExceptionHandler.class, SecurityConfig.class})
+@WithMockUser
 class ChatMessageRestControllerTest {
 
     @Autowired
@@ -27,8 +32,15 @@ class ChatMessageRestControllerTest {
     @MockBean
     private ChatMessageService chatMessageService;
 
+    @MockBean
+    private ChatAccessService chatAccessService;
+
+    @MockBean
+    private CurrentUserService currentUserService;
+
     @Test
     void listByChatReturnsMessages() {
+        when(chatAccessService.ensureParticipant(1L)).thenReturn(Mono.empty());
         when(chatMessageService.getByChatId(1L)).thenReturn(Flux.just(message(9L, "Hi")));
 
         webTestClient.get().uri("/api/chats/1/messages")
@@ -41,6 +53,7 @@ class ChatMessageRestControllerTest {
 
     @Test
     void getByIdReturnsMessage() {
+        when(chatAccessService.ensureParticipant(1L)).thenReturn(Mono.empty());
         when(chatMessageService.getById(9L)).thenReturn(Mono.just(message(9L, "Hi")));
 
         webTestClient.get().uri("/api/messages/9")
@@ -52,6 +65,8 @@ class ChatMessageRestControllerTest {
 
     @Test
     void createReturnsCreated() {
+        when(chatAccessService.ensureParticipant(1L)).thenReturn(Mono.empty());
+        when(currentUserService.currentContactId()).thenReturn(Mono.just(2L));
         when(chatMessageService.create(1L, 2L, "Hello")).thenReturn(Mono.just(message(11L, "Hello")));
 
         webTestClient.post().uri("/api/chats/1/messages")
@@ -64,6 +79,8 @@ class ChatMessageRestControllerTest {
 
     @Test
     void updateReturnsMessage() {
+        when(chatAccessService.ensureParticipant(1L)).thenReturn(Mono.empty());
+        when(chatMessageService.getById(11L)).thenReturn(Mono.just(message(11L, "Before")));
         when(chatMessageService.update(11L, "Edited")).thenReturn(Mono.just(message(11L, "Edited")));
 
         webTestClient.put().uri("/api/messages/11")
@@ -76,6 +93,8 @@ class ChatMessageRestControllerTest {
 
     @Test
     void deleteReturnsNoContent() {
+        when(chatAccessService.ensureParticipant(1L)).thenReturn(Mono.empty());
+        when(chatMessageService.getById(11L)).thenReturn(Mono.just(message(11L, "Before")));
         when(chatMessageService.delete(11L)).thenReturn(Mono.empty());
 
         webTestClient.delete().uri("/api/messages/11")

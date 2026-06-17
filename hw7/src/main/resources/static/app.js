@@ -1,4 +1,5 @@
 const state = {
+    me: null,
     chats: [],
     contacts: [],
     reports: [],
@@ -29,6 +30,9 @@ const ui = {
     contactName: document.getElementById('contactName'),
     contactEmail: document.getElementById('contactEmail'),
     contactPhone: document.getElementById('contactPhone'),
+    contactUsername: document.getElementById('contactUsername'),
+    contactPassword: document.getElementById('contactPassword'),
+    contactAdmin: document.getElementById('contactAdmin'),
     contactCancelEdit: document.getElementById('contactCancelEdit'),
     chatWorkspace: document.getElementById('chatWorkspace'),
     chatWorkspaceTitle: document.getElementById('chatWorkspaceTitle'),
@@ -36,7 +40,6 @@ const ui = {
     participantContactId: document.getElementById('participantContactId'),
     participantsList: document.getElementById('participantsList'),
     messageForm: document.getElementById('messageForm'),
-    messageAuthorId: document.getElementById('messageAuthorId'),
     messageContent: document.getElementById('messageContent'),
     messagesList: document.getElementById('messagesList'),
     reportForm: document.getElementById('reportForm'),
@@ -64,6 +67,10 @@ async function api(path, options = {}) {
         throw new Error('Не удалось выполнить запрос. Проверь, что приложение запущено на http://localhost:8080 и Kafka поднята через docker compose.');
     }
     if (!response.ok) {
+        if (response.status === 401) {
+            window.location.href = '/login';
+            return null;
+        }
         let errorMessage = `HTTP ${response.status}`;
         try {
             const payload = await response.json();
@@ -80,6 +87,10 @@ async function api(path, options = {}) {
 }
 
 function showView(viewName) {
+    if ((viewName === 'contacts' || viewName === 'reports') && !state.me?.admin) {
+        showStatus('Раздел доступен только администраторам', true);
+        return;
+    }
     ui.viewChats.classList.remove('active');
     ui.viewContacts.classList.remove('active');
     ui.viewReports.classList.remove('active');
@@ -104,6 +115,14 @@ function escapeHtml(value) {
 
 function fillContactSelect(select, selectedValue) {
     select.innerHTML = '';
+    if (!state.contacts.length && state.me?.contactId) {
+        const option = document.createElement('option');
+        option.value = String(state.me.contactId);
+        option.textContent = `${state.me.username} (#${state.me.contactId})`;
+        option.selected = true;
+        select.appendChild(option);
+        return;
+    }
     for (const contact of state.contacts) {
         const option = document.createElement('option');
         option.value = String(contact.id);
@@ -116,11 +135,15 @@ function fillContactSelect(select, selectedValue) {
 }
 
 async function loadContacts() {
+    if (!state.me?.admin) {
+        fillContactSelect(ui.chatOwner, state.me?.contactId);
+        ui.participantContactId.innerHTML = '';
+        return;
+    }
     state.contacts = await api('/api/contacts');
     renderContacts();
     fillContactSelect(ui.chatOwner);
     fillContactSelect(ui.participantContactId);
-    fillContactSelect(ui.messageAuthorId);
 }
 
 function renderContacts() {
@@ -132,6 +155,8 @@ function renderContacts() {
             <td>${contact.name}</td>
             <td>${contact.email}</td>
             <td>${contact.phone}</td>
+            <td>${escapeHtml(contact.username || '')}</td>
+            <td>${escapeHtml((contact.roles || []).join(', '))}</td>
             <td>
                 <button type="button" data-action="edit-contact" data-id="${contact.id}">Редактировать</button>
                 <button type="button" data-action="delete-contact" data-id="${contact.id}">Удалить</button>
@@ -166,6 +191,11 @@ function renderChats() {
 }
 
 async function loadReports() {
+    if (!state.me?.admin) {
+        state.reports = [];
+        renderReports();
+        return;
+    }
     state.reports = await api('/api/reports');
     renderReports();
 }
@@ -205,6 +235,7 @@ function resetContactForm() {
     state.editingContactId = null;
     ui.contactFormTitle.textContent = 'Создать контакт';
     ui.contactForm.reset();
+    ui.contactPassword.required = true;
 }
 
 async function openChat(chatId) {
@@ -247,6 +278,11 @@ async function loadMessages(chatId) {
 }
 
 async function init() {
+    state.me = await api('/api/me');
+    if (!state.me.admin) {
+        ui.goContacts.classList.add('hidden');
+        ui.goReports.classList.add('hidden');
+    }
     ui.goChats.addEventListener('click', () => showView('chats'));
     ui.goContacts.addEventListener('click', () => showView('contacts'));
     ui.goReports.addEventListener('click', () => showView('reports'));
@@ -280,7 +316,10 @@ async function init() {
         const payload = {
             name: ui.contactName.value,
             email: ui.contactEmail.value,
-            phone: ui.contactPhone.value
+            phone: ui.contactPhone.value,
+            username: ui.contactUsername.value,
+            password: ui.contactPassword.value,
+            roles: ui.contactAdmin.checked ? ['ROLE_USER', 'ROLE_ADMIN'] : ['ROLE_USER']
         };
         try {
             if (state.editingContactId) {
@@ -352,6 +391,10 @@ async function init() {
                 ui.contactName.value = contact.name;
                 ui.contactEmail.value = contact.email;
                 ui.contactPhone.value = contact.phone;
+                ui.contactUsername.value = contact.username || '';
+                ui.contactPassword.value = '';
+                ui.contactPassword.required = false;
+                ui.contactAdmin.checked = (contact.roles || []).includes('ROLE_ADMIN');
                 return;
             }
             if (button.dataset.action === 'delete-contact') {
@@ -408,7 +451,6 @@ async function init() {
             return;
         }
         const payload = {
-            authorId: Number(ui.messageAuthorId.value),
             content: ui.messageContent.value
         };
         try {
@@ -485,7 +527,9 @@ async function init() {
 
     await loadContacts();
     await loadChats();
-    await loadReports();
+    if (state.me.admin) {
+        await loadReports();
+    }
     setInterval(() => {
         if (ui.viewReports.classList.contains('active')) {
             loadReports().catch(error => showStatus(error.message, true));

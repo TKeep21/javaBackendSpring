@@ -1,5 +1,6 @@
 package com.example.hw5.web;
 
+import com.example.hw5.security.ChatAccessService;
 import com.example.hw5.service.ChatParticipantService;
 import com.example.hw5.web.dto.ChatParticipantAddRequest;
 import com.example.hw5.web.dto.ContactDto;
@@ -21,25 +22,31 @@ import reactor.core.publisher.Mono;
 public class ChatParticipantRestController {
 
     private final ChatParticipantService participantService;
+    private final ChatAccessService chatAccessService;
 
-    public ChatParticipantRestController(ChatParticipantService participantService) {
+    public ChatParticipantRestController(ChatParticipantService participantService, ChatAccessService chatAccessService) {
         this.participantService = participantService;
+        this.chatAccessService = chatAccessService;
     }
 
     @GetMapping
     public Flux<ContactDto> list(@PathVariable Long chatId) {
-        return participantService.listParticipants(chatId).map(ApiMapper::toDto);
+        return chatAccessService.ensureParticipant(chatId)
+                .thenMany(participantService.listParticipants(chatId))
+                .map(ApiMapper::toDto);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> add(@PathVariable Long chatId, @RequestBody ChatParticipantAddRequest request) {
-        return participantService.addParticipant(chatId, request.contactId());
+        return chatAccessService.ensureOwner(chatId)
+                .then(participantService.addParticipant(chatId, request.contactId()));
     }
 
     @DeleteMapping("/{contactId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> remove(@PathVariable Long chatId, @PathVariable Long contactId) {
-        return participantService.removeParticipant(chatId, contactId);
+        return chatAccessService.ensureOwner(chatId)
+                .then(participantService.removeParticipant(chatId, contactId));
     }
 }
